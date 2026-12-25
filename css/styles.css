@@ -583,7 +583,7 @@ button {
 .product-card-media {
   position: relative;
   aspect-ratio: 3 / 4;
-  background: var(--bg);
+  background: #ffffff;
   overflow: hidden;
 }
 
@@ -591,8 +591,10 @@ button {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  background: #ffffff;
+  mix-blend-mode: multiply;
   filter: brightness(1.09) contrast(1.05);
-  transition: transform 0.45s var(--ease), opacity 0.3s ease;
+  transition: transform 0.45s var(--ease);
 }
 
 .product-card-media img.img-secondary {

@@ -590,7 +590,6 @@
   function productCardHTML(product) {
     const tr = t();
     const primary = product.images[0] || '';
-    const secondary = product.images[1] || primary;
     const title = pField(product, 'name');
     const isOnSale = Boolean(product.compareAtPrice && Number(product.compareAtPrice) > Number(product.price));
 
@@ -599,7 +598,6 @@
         <a href="#/product/${esc(product.id)}" class="product-card-media" aria-label="${esc(title)}">
           ${isOnSale ? `<span class="sale-tag">${esc(tr.saleLabel)}</span>` : ''}
           <img class="img-primary" src="${esc(primary)}" alt="${esc(title)}" loading="lazy" />
-          ${secondary !== primary ? `<img class="img-secondary" src="${esc(secondary)}" alt="${esc(title)}" loading="lazy" />` : ''}
         </a>
         <a href="#/product/${esc(product.id)}" class="product-card-meta">
           <h3 class="product-card-title">${esc(title)}</h3>
