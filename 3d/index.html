@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ALSHBAH // صالة العرض 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Cairo', sans-serif; background: #0a0a0a; color: #fff; touch-action: none; }
+    #canvas-wrap { position: fixed; inset: 0; }
+    .hud-top { position: fixed; top: 0; left: 0; right: 0; z-index: 20; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+    .hud-top > * { pointer-events: auto; }
+    .brand-pill { background: rgba(0,0,0,0.78); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.2); padding: 7px 14px; border-radius: 999px; font-weight: 800; font-size: 13px; letter-spacing: 0.1em; color: #fff; text-decoration: none; }
+    .hud-btns { display: flex; gap: 8px; }
+    .hud-btn { background: rgba(255,255,255,0.94); color: #000; border: none; padding: 7px 13px; border-radius: 999px; font-family: inherit; font-weight: 800; font-size: 12px; cursor: pointer; text-decoration: none; }
+    .hud-btn.dark { background: rgba(0,0,0,0.78); color: #fff; border: 1px solid rgba(255,255,255,0.25); }
+    .hint-bar { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 15; background: rgba(0,0,0,0.65); padding: 5px 14px; border-radius: 999px; font-size: 11px; color: #e2e8f0; white-space: nowrap; pointer-events: none; }
+    .dpad { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 18px); right: 18px; z-index: 20; display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); gap: 6px; }
+    .pad-btn { background: rgba(0,0,0,0.72); border: 1px solid rgba(255,255,255,0.3); color: #fff; border-radius: 12px; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; user-select: none; -webkit-user-select: none; cursor: pointer; }
+    .pad-btn:active { background: #fff; color: #000; }
+    .pad-empty { pointer-events: none; }
+    .item-modal { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,0.6); display: none; align-items: flex-end; justify-content: center; padding: 16px; }
+    .item-modal.open { display: flex; }
+    .item-card { background: #fff; color: #000; width: 100%; max-width: 440px; border-radius: 18px; padding: 18px; box-shadow: 0 20px 50px rgba(0,0,0,0.45); }
+    .item-card img { width: 100%; max-height: 240px; object-fit: contain; background: #fff; border-radius: 10px; margin-bottom: 10px; }
+    .row-sb { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .cta-btn { display: block; width: 100%; text-align: center; background: #000; color: #fff; padding: 12px; border-radius: 10px; font-weight: 800; text-decoration: none; margin-top: 12px; border: none; font-family: inherit; cursor: pointer; }
+    .close-btn { background: #f1f5f9; color: #000; border: none; padding: 6px 12px; border-radius: 8px; font-family: inherit; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <div class="hud-top">
+    <a href="../#/" class="brand-pill">ALSHBAH // 3D</a>
+    <div class="hud-btns">
+      <button class="hud-btn dark" id="tour-btn">جولة تلقائية</button>
+      <a href="../#/shop" class="hud-btn">المتجر العادي</a>
+    </div>
+  </div>
+
+  <div class="hint-bar">اسحب الشاشة للالتفاف · استخدم الأسهم للمشي · اضغط على أي قطعة للتفاصيل</div>
+
+  <div class="dpad" aria-label="تحكم المشي">
+    <div class="pad-empty"></div>
+    <button class="pad-btn" data-move="fwd">▲</button>
+    <div class="pad-empty"></div>
+    <button class="pad-btn" data-move="left">◀</button>
+    <button class="pad-btn" data-move="back">▼</button>
+    <button class="pad-btn" data-move="right">▶</button>
+  </div>
+
+  <div class="item-modal" id="item-modal">
+    <div class="item-card" id="item-card"></div>
+  </div>
+
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+    const API = 'https://tkkykwbmryrzqmjdlreg.supabase.co/functions/v1/alshbah-api/public';
+    const wrap = document.getElementById('canvas-wrap');
+    const modal = document.getElementById('item-modal');
+    const card = document.getElementById('item-card');
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf4f4f6);
+    scene.fog = new THREE.Fog(0xf4f4f6, 14, 34);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 60);
+    camera.position.set(0, 1.65, 8.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    wrap.appendChild(renderer.domElement);
+
+    // Lighting
+    scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+    dirLight.position.set(4, 10, 6);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    // Boutique Architecture (White Gallery Walls + Concrete Floor)
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(32, 32),
+      new THREE.MeshStandardMaterial({ color: 0xe8e8ec, roughness: 0.35, metalness: 0.08 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(30, 30, 0xcccccc, 0xdddddd);
+    grid.position.y = 0.01;
+    scene.add(grid);
+
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(26, 7, 0.4), wallMat);
+    backWall.position.set(0, 3.5, -11);
+    scene.add(backWall);
+
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 7, 26), wallMat);
+    leftWall.position.set(-13, 3.5, 0);
+    scene.add(leftWall);
+
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 7, 26), wallMat);
+    rightWall.position.set(13, 3.5, 0);
+    scene.add(rightWall);
+
+    // 3D Brand Wall Sign Canvas
+    function makeTextTexture(title, sub) {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#090909';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 110px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(title, 512, 112);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 34px Cairo, Arial';
+      ctx.fillText(sub, 512, 198);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const signMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.2, 1.8),
+      new THREE.MeshBasicMaterial({ map: makeTextTexture('ALSHBAH', 'SHOWROOM // القاهرة') })
+    );
+    signMesh.position.set(0, 3.9, -10.75);
+    scene.add(signMesh);
+
+    // Centerpiece 3D Rotating Monolith Pedestal + Emblem
+    const pedestal = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.1, 1.25, 0.9, 32),
+      new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.25, metalness: 0.4 })
+    );
+    pedestal.position.set(0, 0.45, -1.5);
+    scene.add(pedestal);
+
+    const monolith = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.75, 0),
+      new THREE.MeshStandardMaterial({ color: 0x0a4bff, roughness: 0.2, metalness: 0.7 })
+    );
+    monolith.position.set(0, 2.0, -1.5);
+    scene.add(monolith);
+
+    // Clickable Product Racks
+    const interactiveMeshes = [];
+    const rackMetal = new THREE.MeshStandardMaterial({ color: 0x141414, metalness: 0.75, roughness: 0.25 });
+
+    function makePlaceholderTex(name, price) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 640;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 512, 640);
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(16, 16, 480, 608);
+      ctx.fillStyle = '#111111';
+      ctx.font = 'bold 40px Cairo, Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(name.slice(0, 20), 256, 290);
+      ctx.fillStyle = '#0a4bff';
+      ctx.font = 'bold 34px Arial';
+      ctx.fillText(`${price} LE`, 256, 360);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createGarmentRack(product, x, z, rotY) {
+      const group = new THREE.Group();
+      group.position.set(x, 0, z);
+      group.rotation.y = rotY;
+
+      // Steel rack frame
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 0.7), rackMetal);
+      base.position.y = 0.04;
+      group.add(base);
+
+      const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.5, 12), rackMetal);
+      postL.position.set(-1.0, 1.25, 0);
+      group.add(postL);
+
+      const postR = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.5, 12), rackMetal);
+      postR.position.set(1.0, 1.25, 0);
+      group.add(postR);
+
+      const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.1, 12), rackMetal);
+      topBar.rotation.z = Math.PI / 2;
+      topBar.position.set(0, 2.48, 0);
+      group.add(topBar);
+
+      // Hanging garment frame
+      const imgUrl = (product.images && product.images[0]) ? product.images[0] : '';
+      let mat;
+      if (imgUrl) {
+        const resolved = imgUrl.startsWith('data:') || imgUrl.startsWith('http') ? imgUrl : `../${imgUrl}`;
+        const tex = new THREE.TextureLoader().load(resolved);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+      } else {
+        mat = new THREE.MeshBasicMaterial({ map: makePlaceholderTex(product.nameAr || product.name, product.price), side: THREE.DoubleSide });
+      }
+
+      const garment = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), mat);
+      garment.position.set(0, 1.45, 0);
+      garment.userData.product = product;
+      group.add(garment);
+      interactiveMeshes.push(garment);
+
+      // Floating Label under garment
+      const lblTex = makeTextTexture(String(product.nameAr || product.name).slice(0, 18), `LE ${product.price}`);
+      const lbl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), new THREE.MeshBasicMaterial({ map: lblTex }));
+      lbl.position.set(0, 0.35, 0.38);
+      lbl.userData.product = product;
+      group.add(lbl);
+      interactiveMeshes.push(lbl);
+
+      scene.add(group);
+    }
+
+    async function initProducts() {
+      let products = [];
+      try {
+        const res = await fetch(API);
+        const data = await res.json();
+        products = data.products || [];
+      } catch {}
+
+      if (!products.length) {
+        products = [
+          { id: 'demo-1', nameAr: 'أضف منتجاتك من الإدارة', name: 'Add products from Admin', price: 990, images: ['../assets/images/hoodie-obsidian-front.jpg'], sizes: { S:true, M:true, L:true, XL:true } },
+          { id: 'demo-2', nameAr: 'تيشيرت أوفرسايز ALSHBAH', name: 'ALSHBAH Boxy Tee', price: 550, images: ['../assets/images/tee-ghost-white.jpg'], sizes: { S:true, M:true, L:true, XL:true } },
+          { id: 'demo-3', nameAr: 'بنطلون كارجو واسع', name: 'Wide Cargo Pants', price: 850, images: ['../assets/images/cargo-tactical-black.jpg'], sizes: { S:true, M:true, L:true, XL:true } },
+          { id: 'demo-4', nameAr: 'جاكيت بومبر ستريت وير', name: 'Bomber Jacket', price: 1450, images: ['../assets/images/jacket-cropped-black.jpg'], sizes: { S:true, M:true, L:true, XL:true } }
+        ];
+      }
+
+      const spots = [
+        [-5.2, 3.0, Math.PI / 5],
+        [-5.2, -2.5, Math.PI / 4],
+        [-4.5, -7.2, Math.PI / 8],
+        [5.2, 3.0, -Math.PI / 5],
+        [5.2, -2.5, -Math.PI / 4],
+        [4.5, -7.2, -Math.PI / 8],
+        [-1.8, -7.8, 0],
+        [1.8, -7.8, 0]
+      ];
+      products.slice(0, spots.length).forEach((p, idx) => {
+        const [x, z, r] = spots[idx];
+        createGarmentRack(p, x, z, r);
+      });
+    }
+
+    initProducts();
+
+    // Camera Walk & Look Controls
+    let yaw = 0, pitch = 0;
+    let dragging = false, downX = 0, downY = 0, movedDist = 0;
+    let autoTour = false;
+    const moveState = { fwd: false, back: false, left: false, right: false };
+
+    document.getElementById('tour-btn').onclick = () => {
+      autoTour = !autoTour;
+      document.getElementById('tour-btn').textContent = autoTour ? 'إيقاف الجولة' : 'جولة تلقائية';
+    };
+
+    document.querySelectorAll('[data-move]').forEach((btn) => {
+      const dir = btn.dataset.move;
+      const on = (e) => { e.preventDefault(); autoTour = false; moveState[dir] = true; };
+      const off = () => { moveState[dir] = false; };
+      btn.addEventListener('pointerdown', on);
+      btn.addEventListener('pointerup', off);
+      btn.addEventListener('pointerleave', off);
+      btn.addEventListener('pointercancel', off);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') moveState.fwd = true;
+      if (e.code === 'KeyS' || e.code === 'ArrowDown') moveState.back = true;
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') moveState.left = true;
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') moveState.right = true;
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') moveState.fwd = false;
+      if (e.code === 'KeyS' || e.code === 'ArrowDown') moveState.back = false;
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') moveState.left = false;
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') moveState.right = false;
+    });
+
+    const dom = renderer.domElement;
+    dom.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      downX = e.clientX; downY = e.clientY;
+      movedDist = 0;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - downX;
+      const dy = e.clientY - downY;
+      movedDist += Math.abs(dx) + Math.abs(dy);
+      downX = e.clientX; downY = e.clientY;
+      yaw -= dx * 0.0045;
+      pitch = Math.max(-0.45, Math.min(0.45, pitch - dy * 0.0035));
+      autoTour = false;
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (!dragging) return;
+      dragging = false;
+      if (movedDist < 10) handlePick(e.clientX, e.clientY);
+    });
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    function handlePick(cx, cy) {
+      pointer.x = (cx / window.innerWidth) * 2 - 1;
+      pointer.y = -(cy / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(interactiveMeshes, false);
+      if (hits.length) {
+        openProductCard(hits[0].object.userData.product);
+      }
+    }
+
+    function openProductCard(p) {
+      if (!p) return;
+      const img = (p.images && p.images[0]) ? p.images[0] : '';
+      const src = img ? (img.startsWith('data:') || img.startsWith('http') ? img : `../${img}`) : '';
+      const link = p.id && !String(p.id).startsWith('demo-') ? `../#/product/${encodeURIComponent(p.id)}` : '../#/shop';
+      card.innerHTML = `
+        <div class="row-sb" style="margin-bottom:8px;">
+          <strong style="font-size:17px;">${p.nameAr || p.name}</strong>
+          <button class="close-btn" id="close-m">إغلاق</button>
+        </div>
+        ${src ? `<img src="${src}" alt="" />` : ''}
+        <div style="font-size:18px; font-weight:800; color:#0a4bff;">${p.price} جنيه</div>
+        <a href="${link}" class="cta-btn">عرض المقاسات والطلب الآن</a>
+      `;
+      modal.classList.add('open');
+      document.getElementById('close-m').onclick = () => modal.classList.remove('open');
+    }
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('open'); });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let t = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      t += 0.016;
+      monolith.rotation.y += 0.012;
+      monolith.position.y = 2.0 + Math.sin(t * 2) * 0.1;
+
+      if (autoTour) {
+        const ang = t * 0.25;
+        camera.position.x = Math.sin(ang) * 4.5;
+        camera.position.z = 2.5 + Math.cos(ang) * 4.5;
+        camera.lookAt(0, 1.5, -4);
+      } else {
+        camera.rotation.order = 'YXZ';
+        camera.rotation.y = yaw;
+        camera.rotation.x = pitch;
+
+        const speed = 0.11;
+        const forwardX = -Math.sin(yaw);
+        const forwardZ = -Math.cos(yaw);
+        const rightX = Math.cos(yaw);
+        const rightZ = -Math.sin(yaw);
+
+        if (moveState.fwd) { camera.position.x += forwardX * speed; camera.position.z += forwardZ * speed; }
+        if (moveState.back) { camera.position.x -= forwardX * speed; camera.position.z -= forwardZ * speed; }
+        if (moveState.left) { camera.position.x -= rightX * speed; camera.position.z -= rightZ * speed; }
+        if (moveState.right) { camera.position.x += rightX * speed; camera.position.z += rightZ * speed; }
+
+        camera.position.x = Math.max(-10.5, Math.min(10.5, camera.position.x));
+        camera.position.z = Math.max(-8.5, Math.min(10.5, camera.position.z));
+      }
+
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

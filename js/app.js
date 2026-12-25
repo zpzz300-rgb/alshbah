@@ -634,6 +634,7 @@
           <nav class="gateway-menu" aria-label="Main Menu">
             <a href="#/" class="gateway-btn">${esc(tr.navHome)}</a>
             <a href="#/shop" class="gateway-btn">${esc(tr.navShop)}</a>
+            <a href="3d/" class="gateway-btn">${lang() === 'ar' ? 'صالة العرض 3D' : '3D showroom'}</a>
             <a href="#/orders" class="gateway-btn">${lang() === 'ar' ? (hasApproved ? 'طلباتي (تمت الموافقة ✓)' : 'طلباتي / حالة الطلب') : 'my orders'}</a>
             <a href="#/contact" class="gateway-btn">${esc(tr.navContact)}</a>
           </nav>
