@@ -1,0 +1,16 @@
+{
+  "name": "ALshbah Admin",
+  "short_name": "ALshbah",
+  "description": "ALshbah Store Management",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0A5CFF",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

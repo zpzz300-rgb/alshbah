@@ -12,6 +12,7 @@
     CART: 'alshbah_cart_v4',
     PROMO: 'alshbah_promo_v4',
     ORDERS: 'alshbah_orders_v4',
+    MY_ORDERS: 'alshbah_my_orders_v4',
     MESSAGES: 'alshbah_messages_v4',
     ADMIN_PIN: 'alshbah_admin_pin_v4'
   };
@@ -51,6 +52,7 @@
     cart: safeParse(localStorage.getItem(KEYS.CART), []),
     promoCode: localStorage.getItem(KEYS.PROMO) || '',
     orders: safeParse(localStorage.getItem(KEYS.ORDERS), []),
+    myOrders: safeParse(localStorage.getItem(KEYS.MY_ORDERS), []),
     messages: safeParse(localStorage.getItem(KEYS.MESSAGES), []),
     adminPin: sessionStorage.getItem(KEYS.ADMIN_PIN) || ''
   };
@@ -74,6 +76,7 @@
     localStorage.setItem(KEYS.CART, JSON.stringify(state.cart));
     localStorage.setItem(KEYS.PROMO, state.promoCode || '');
     localStorage.setItem(KEYS.ORDERS, JSON.stringify(state.orders));
+    localStorage.setItem(KEYS.MY_ORDERS, JSON.stringify(state.myOrders));
     localStorage.setItem(KEYS.MESSAGES, JSON.stringify(state.messages));
     syncDocumentDirection();
     notify();
@@ -350,7 +353,8 @@
       });
       const savedOrder = (res && res.order) ? res.order : order;
 
-      // Only keep customer's own submitted order in local receipt state if not admin
+      // Save to customer's own order tracker list
+      state.myOrders.unshift(savedOrder);
       if (state.adminPin) {
         state.orders.unshift(savedOrder);
       }
@@ -360,12 +364,29 @@
       return savedOrder;
     },
 
+    async syncMyOrders() {
+      if (!state.myOrders.length) return [];
+      const updated = [];
+      for (const o of state.myOrders.slice(0, 10)) {
+        const res = await cloudRequest(`/orders/${encodeURIComponent(o.id)}`);
+        updated.push((res && res.order) ? res.order : o);
+      }
+      state.myOrders = updated;
+      persistLocal();
+      return state.myOrders;
+    },
+
     async refreshOrder(orderId) {
       const res = await cloudRequest(`/orders/${encodeURIComponent(orderId)}`);
       if (res && res.order) {
+        const myIdx = state.myOrders.findIndex((o) => o.id === orderId);
+        if (myIdx >= 0) {
+          state.myOrders[myIdx] = res.order;
+          persistLocal();
+        }
         return res.order;
       }
-      return state.orders.find((o) => o.id === orderId) || null;
+      return state.myOrders.find((o) => o.id === orderId) || state.orders.find((o) => o.id === orderId) || null;
     },
 
     importOrderIfMissing(order) {

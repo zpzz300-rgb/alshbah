@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ALshbah" />
+  <meta name="theme-color" content="#0A5CFF" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>ALshbah Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { --blue: #0A5CFF; --bg: #F6F8FC; --ink: #09090b; --border: #e2e8f0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Cairo', system-ui, sans-serif; background: var(--bg); color: var(--ink); min-height: 100dvh; padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
+    [hidden] { display: none !important; }
+    .lock-wrap { min-height: 100dvh; display: flex; align-items: center; justify-content: center; background: #fff; padding: 24px; }
+    .lock-card { width: min(360px, 100%); text-align: center; }
+    .lock-icon { width: 92px; height: 92px; border-radius: 22px; margin: 0 auto 14px; display: block; }
+    .lock-title { font-size: 1.7rem; font-weight: 800; margin-bottom: 4px; }
+    .lock-sub { color: #64748b; font-size: 0.9rem; margin-bottom: 24px; }
+    .app-bar { position: sticky; top: 0; z-index: 20; background: #000; color: #fff; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; display: flex; align-items: center; justify-content: space-between; }
+    .app-bar-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.05rem; }
+    .app-bar-brand img { width: 28px; height: 28px; border-radius: 7px; }
+    .icon-btn { background: none; border: none; color: #fff; font-size: 0.85rem; padding: 6px 10px; cursor: pointer; font-family: inherit; }
+    .wrap { max-width: 780px; margin: 0 auto; padding: 14px; }
+    .card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #000; background: #000; color: #fff; padding: 10px 16px; border-radius: 8px; font-family: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; }
+    .btn-blue { background: var(--blue); border-color: var(--blue); }
+    .btn-outline { background: #fff; color: #000; border-color: #cbd5e1; }
+    .btn-danger { background: #fff; color: #dc2626; border-color: #fecaca; }
+    .btn-full { width: 100%; }
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .field label { font-size: 0.8rem; font-weight: 700; color: #475569; }
+    .field input, .field select, .field textarea { width: 100%; padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; font-size: 16px; background: #fff; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+    .b-pending { background: #fef9c3; color: #854d0e; }
+    .b-approved { background: #dcfce7; color: #166534; }
+    .b-rejected { background: #fee2e2; color: #991b1b; }
+    .bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #fff; border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(3, 1fr); padding-bottom: env(safe-area-inset-bottom); }
+    .nav-tab { background: none; border: none; padding: 10px 6px; font-family: inherit; font-size: 0.82rem; font-weight: 700; color: #64748b; cursor: pointer; }
+    .nav-tab.active { color: var(--blue); }
+    .prod-row { display: flex; gap: 12px; align-items: flex-start; }
+    .prod-thumb { width: 56px; height: 70px; object-fit: cover; border-radius: 8px; background: #f1f5f9; flex-shrink: 0; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .chip { padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 99px; background: #fff; font-family: inherit; font-size: 0.78rem; cursor: pointer; }
+    .chip.active { background: #000; color: #fff; border-color: #000; }
+    .err { color: #dc2626; font-size: 0.85rem; margin-bottom: 10px; font-weight: 700; }
+    .toast { position: fixed; bottom: calc(80px + env(safe-area-inset-bottom)); left: 16px; right: 16px; max-width: 420px; margin: 0 auto; background: #000; color: #fff; padding: 12px 16px; border-radius: 10px; text-align: center; font-size: 0.86rem; z-index: 50; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="toast" class="toast" hidden></div>
+
+  <script>
+    const API = 'https://tkkykwbmryrzqmjdlreg.supabase.co/functions/v1/alshbah-api';
+    const SITE_URL = 'https://zpzz300-rgb.github.io/alshbah/';
+    const SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
+    const state = {
+      pin: sessionStorage.getItem('alshbah_ios_pin') || '',
+      tab: 'orders',
+      brand: null,
+      products: [],
+      orders: [],
+      editingId: null,
+      showForm: false
+    };
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.hidden = false;
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.hidden = true; }, 2600);
+    }
+    function normWa(raw) {
+      let d = String(raw || '').replace(/\D/g, '');
+      if (d.startsWith('01') && d.length === 11) d = '2' + d;
+      else if (d.startsWith('00')) d = d.slice(2);
+      return d;
+    }
+    async function api(path, opts = {}) {
+      const headers = { ...(opts.headers || {}), 'x-admin-pin': state.pin };
+      if (opts.body) headers['Content-Type'] = 'application/json';
+      const r = await fetch(API + path, { ...opts, headers });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || 'خطأ في الاتصال');
+      return data;
+    }
+    async function loadAll() {
+      const data = await api('/admin/data');
+      state.brand = data.brand;
+      state.products = data.products || [];
+      state.orders = data.orders || [];
+      render();
+    }
+    function money(v) {
+      const sym = (state.brand && state.brand.currencySymbol) || 'LE ';
+      return sym + Number(v || 0).toFixed(2);
+    }
+
+    function render() {
+      const root = document.getElementById('app');
+      if (!state.pin) {
+        root.innerHTML = `
+          <div class="lock-wrap">
+            <div class="lock-card">
+              <img src="icon.png" alt="ALshbah" class="lock-icon" />
+              <div class="lock-title">ALshbah</div>
+              <div class="lock-sub">تطبيق إدارة المتجر للآيفون</div>
+              <form id="pin-form">
+                <div class="field">
+                  <input id="pin-in" type="password" inputmode="numeric" dir="ltr" placeholder="كلمة السر (1234)" required style="text-align:center;" />
+                </div>
+                <div id="pin-err" class="err" hidden></div>
+                <button type="submit" class="btn btn-full">دخول الإدارة</button>
+              </form>
+            </div>
+          </div>
+        `;
+        document.getElementById('pin-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const val = document.getElementById('pin-in').value.trim();
+          try {
+            const res = await fetch(API + '/admin/verify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ pin: val })
+            });
+            if (!res.ok) throw new Error();
+            state.pin = val;
+            sessionStorage.setItem('alshbah_ios_pin', val);
+            await loadAll();
+          } catch {
+            const err = document.getElementById('pin-err');
+            err.textContent = 'كلمة السر غير صحيحة';
+            err.hidden = false;
+          }
+        };
+        return;
+      }
+
+      const pendingCount = state.orders.filter((o) => o.status === 'pending').length;
+      root.innerHTML = `
+        <header class="app-bar">
+          <div class="app-bar-brand">
+            <img src="icon.png" alt="ALshbah" />
+            <span>ALshbah الإدارة</span>
+          </div>
+          <div>
+            <button class="icon-btn" id="sync-btn">تحديث</button>
+            <button class="icon-btn" id="lock-btn">قفل</button>
+          </div>
+        </header>
+        <div class="wrap" id="tab-body"></div>
+        <nav class="bottom-nav">
+          <button class="nav-tab ${state.tab === 'orders' ? 'active' : ''}" data-tab="orders">الطلبات (${pendingCount || state.orders.length})</button>
+          <button class="nav-tab ${state.tab === 'products' ? 'active' : ''}" data-tab="products">المنتجات (${state.products.length})</button>
+          <button class="nav-tab ${state.tab === 'settings' ? 'active' : ''}" data-tab="settings">الشحن والمحافظ</button>
+        </nav>
+      `;
+
+      document.getElementById('sync-btn').onclick = async () => {
+        await loadAll();
+        toast('تم التحديث');
+      };
+      document.getElementById('lock-btn').onclick = () => {
+        state.pin = '';
+        sessionStorage.removeItem('alshbah_ios_pin');
+        render();
+      };
+      document.querySelectorAll('[data-tab]').forEach((b) => {
+        b.onclick = () => { state.tab = b.dataset.tab; render(); };
+      });
+
+      const body = document.getElementById('tab-body');
+
+      if (state.tab === 'orders') {
+        body.innerHTML = state.orders.length
+          ? state.orders.map((o) => {
+              const cls = o.status === 'approved' ? 'b-approved' : o.status === 'rejected' ? 'b-rejected' : 'b-pending';
+              const lbl = o.status === 'approved' ? 'تمت الموافقة' : o.status === 'rejected' ? 'مرفوض' : 'في انتظار الموافقة';
+              const c = o.customer || {};
+              const pd = o.paymentDetails || {};
+              return `
+                <div class="card">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <strong>${esc(o.id)}</strong>
+                    <span class="badge ${cls}">${lbl}</span>
+                  </div>
+                  <div style="font-size:0.86rem; line-height:1.6;">
+                    <div><strong>العميل:</strong> ${esc(c.name)}</div>
+                    <div><strong>واتساب:</strong> <span dir="ltr">${esc(c.whatsapp)}</span></div>
+                    <div><strong>العنوان:</strong> ${esc(c.address)} ${esc(c.city)}</div>
+                    <div><strong>الدفع:</strong> ${esc(o.paymentMethod)} ${pd.senderPhone ? `(من: ${esc(pd.senderPhone)} - ${money(pd.paidAmount)})` : ''}</div>
+                    ${(o.items || []).map((i) => `<div>• ${esc(i.nameAr || i.name)} (${esc(i.size)}) × ${i.quantity}</div>`).join('')}
+                    <div><strong>الإجمالي: ${money(o.total)}</strong></div>
+                  </div>
+                  ${pd.proofImage ? `<div style="margin-top:8px;"><img src="${esc(pd.proofImage)}" style="width:70px; height:70px; object-fit:cover; border-radius:6px; border:1px solid #cbd5e1;" /></div>` : ''}
+                  <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">
+                    <button class="btn" data-ord="approved" data-id="${esc(o.id)}">✓ موافقة وإبلاغ العميل</button>
+                    <button class="btn btn-outline" data-ord="rejected" data-id="${esc(o.id)}">✕ رفض</button>
+                  </div>
+                </div>
+              `;
+            }).join('')
+          : `<div class="card" style="text-align:center; padding:36px 16px; color:#64748b;">لا توجد طلبات حتى الآن. أي طلب من الموقع سيظهر هنا فوراً.</div>`;
+
+        body.querySelectorAll('[data-ord]').forEach((btn) => {
+          btn.onclick = async () => {
+            const id = btn.dataset.id;
+            const st = btn.dataset.ord;
+            const res = await api('/admin/orders/' + encodeURIComponent(id), {
+              method: 'PATCH',
+              body: JSON.stringify({ status: st })
+            });
+            const ord = res.order;
+            const idx = state.orders.findIndex((x) => x.id === id);
+            if (idx >= 0) state.orders[idx] = ord;
+            toast(st === 'approved' ? 'تمت الموافقة' : 'تم الرفض');
+            if (ord && ord.customer && ord.customer.whatsapp) {
+              const wa = normWa(ord.customer.whatsapp);
+              const msg = st === 'approved'
+                ? `أهلاً ${ord.customer.name}، تمت الموافقة على طلبك رقم ${ord.id} من ALSHBAH بقيمة ${money(ord.total)} وجاري تجهيزه للشحن!`
+                : `أهلاً ${ord.customer.name}، نعتذر لك، تم رفض طلبك رقم ${ord.id} من ALSHBAH.`;
+              window.location.href = `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`;
+            }
+            render();
+          };
+        });
+      } else if (state.tab === 'products') {
+        const editing = state.editingId ? state.products.find((p) => p.id === state.editingId) : null;
+        body.innerHTML = `
+          <div style="margin-bottom:12px;">
+            <button class="btn btn-blue btn-full" id="toggle-add-btn">${state.showForm ? 'إغلاق الفورم' : '+ إضافة صنف جديد'}</button>
+          </div>
+          ${
+            state.showForm
+              ? `<div class="card">
+                  <form id="prod-form">
+                    <div class="field"><label>الاسم بالعربي</label><input id="pf-ar" required value="${esc(editing ? editing.nameAr : '')}" /></div>
+                    <div class="field"><label>الاسم بالإنجليزي</label><input id="pf-en" value="${esc(editing ? editing.name : '')}" /></div>
+                    <div class="row">
+                      <div class="field"><label>السعر (LE)</label><input id="pf-price" type="number" required value="${editing ? editing.price : 990}" /></div>
+                      <div class="field"><label>قبل الخصم (اختياري)</label><input id="pf-old" type="number" value="${editing && editing.compareAtPrice ? editing.compareAtPrice : ''}" /></div>
+                    </div>
+                    <div class="chips">
+                      <button type="button" class="chip" data-disc="0.1">-10%</button>
+                      <button type="button" class="chip" data-disc="0.2">-20%</button>
+                      <button type="button" class="chip" data-disc="0.3">-30%</button>
+                      <button type="button" class="chip" id="pf-nodisc">إلغاء الخصم</button>
+                    </div>
+                    <div class="field"><label>الفئة</label>
+                      <select id="pf-cat">
+                        ${['Hoodies','Tees','Bottoms','Outerwear'].map((c) => `<option value="${c}" ${editing && editing.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div class="field"><label>صورة المنتج (اختر من الآيفون أو اكتب المسار)</label>
+                      <input id="pf-img" value="${esc(editing ? (editing.images || [])[0] || '' : 'assets/images/hoodie-obsidian-front.jpg')}" />
+                      <input id="pf-file" type="file" accept="image/*" style="margin-top:6px;" />
+                    </div>
+                    <div class="chips">
+                      ${SIZES.map((s) => {
+                        const chk = editing ? Boolean(editing.sizes && editing.sizes[s]) : true;
+                        return `<label class="chip"><input type="checkbox" name="pfSz" value="${s}" ${chk ? 'checked' : ''} /> ${s === 'XXL' ? '2XL' : s}</label>`;
+                      }).join('')}
+                    </div>
+                    <button type="submit" class="btn btn-full">حفظ ونشر على الموقع فوراً</button>
+                  </form>
+                </div>`
+              : ''
+          }
+          ${state.products.map((p) => {
+            const img = (p.images || [])[0] || '';
+            const src = img.startsWith('data:') || img.startsWith('http') ? img : SITE_URL + img;
+            const hasSale = p.compareAtPrice && Number(p.compareAtPrice) > Number(p.price);
+            return `
+              <div class="card prod-row">
+                <img src="${esc(src)}" class="prod-thumb" />
+                <div style="flex:1;">
+                  <div style="font-weight:700;">${esc(p.nameAr || p.name)}</div>
+                  <div style="font-size:0.86rem;">
+                    <strong>${money(p.price)}</strong>
+                    ${hasSale ? `<span style="text-decoration:line-through; color:#64748b; margin-right:6px;">${money(p.compareAtPrice)}</span>` : ''}
+                  </div>
+                  <div class="chips">
+                    <button class="chip" data-edit="${esc(p.id)}">تعديل</button>
+                    ${hasSale ? `<button class="chip" data-nosale="${esc(p.id)}">حذف الخصم</button>` : ''}
+                    <button class="chip" style="color:#dc2626;" data-del="${esc(p.id)}">حذف</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        `;
+
+        document.getElementById('toggle-add-btn').onclick = () => {
+          state.editingId = null;
+          state.showForm = !state.showForm;
+          render();
+        };
+
+        if (state.showForm) {
+          body.querySelectorAll('[data-disc]').forEach((b) => {
+            b.onclick = () => {
+              const pIn = document.getElementById('pf-price');
+              const oIn = document.getElementById('pf-old');
+              const base = Number(oIn.value) || Number(pIn.value) || 0;
+              if (base > 0) {
+                oIn.value = base;
+                pIn.value = Math.round(base * (1 - Number(b.dataset.disc)));
+              }
+            };
+          });
+          document.getElementById('pf-nodisc').onclick = () => {
+            const pIn = document.getElementById('pf-price');
+            const oIn = document.getElementById('pf-old');
+            if (Number(oIn.value) > Number(pIn.value)) pIn.value = oIn.value;
+            oIn.value = '';
+          };
+          document.getElementById('pf-file').onchange = (e) => {
+            const f = e.target.files && e.target.files[0];
+            if (!f) return;
+            const r = new FileReader();
+            r.onload = () => {
+              const im = new Image();
+              im.onload = () => {
+                const sc = Math.min(1, 650 / Math.max(im.width, im.height));
+                const c = document.createElement('canvas');
+                c.width = Math.round(im.width * sc);
+                c.height = Math.round(im.height * sc);
+                c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+                document.getElementById('pf-img').value = c.toDataURL('image/jpeg', 0.72);
+                toast('تم تجهيز الصورة');
+              };
+              im.src = r.result;
+            };
+            r.readAsDataURL(f);
+          };
+          document.getElementById('prod-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const nameAr = document.getElementById('pf-ar').value.trim();
+            const nameEn = document.getElementById('pf-en').value.trim() || nameAr;
+            const sizes = {};
+            SIZES.forEach((s) => { sizes[s] = document.querySelector(`input[name="pfSz"][value="${s}"]`).checked; });
+            const oldV = Number(document.getElementById('pf-old').value);
+            const priceV = Number(document.getElementById('pf-price').value);
+            const item = {
+              id: editing ? editing.id : ('item-' + Date.now().toString().slice(-6)),
+              sku: editing ? editing.sku : ('ALS-' + Date.now().toString().slice(-4)),
+              name: nameEn,
+              nameAr: nameAr,
+              category: document.getElementById('pf-cat').value,
+              price: priceV,
+              compareAtPrice: oldV > priceV ? oldV : null,
+              images: [document.getElementById('pf-img').value.trim() || 'assets/images/hoodie-obsidian-front.jpg'],
+              sizes
+            };
+            const res = await api('/admin/product', { method: 'PUT', body: JSON.stringify(item) });
+            const saved = res.product || item;
+            const idx = state.products.findIndex((x) => x.id === saved.id);
+            if (idx >= 0) state.products[idx] = saved; else state.products.unshift(saved);
+            state.showForm = false;
+            state.editingId = null;
+            toast('تم الحفظ والنشر على الموقع');
+            render();
+          };
+        }
+
+        body.querySelectorAll('[data-edit]').forEach((b) => {
+          b.onclick = () => { state.editingId = b.dataset.edit; state.showForm = true; render(); };
+        });
+        body.querySelectorAll('[data-nosale]').forEach((b) => {
+          b.onclick = async () => {
+            const p = state.products.find((x) => x.id === b.dataset.nosale);
+            if (!p) return;
+            p.compareAtPrice = null;
+            await api('/admin/product', { method: 'PUT', body: JSON.stringify(p) });
+            toast('تم حذف الخصم');
+            render();
+          };
+        });
+        body.querySelectorAll('[data-del]').forEach((b) => {
+          b.onclick = async () => {
+            await api('/admin/product/' + encodeURIComponent(b.dataset.del), { method: 'DELETE' });
+            state.products = state.products.filter((x) => x.id !== b.dataset.del);
+            toast('تم حذف المنتج');
+            render();
+          };
+        });
+      } else {
+        const b = state.brand || {};
+        body.innerHTML = `
+          <div class="card">
+            <form id="brand-form">
+              <div class="field"><label>سعر الشحن العادي (0 = مجاني)</label><input id="bf-ship" type="number" value="${Number(b.standardShippingFee ?? 75)}" /></div>
+              <div class="field"><label>رقم واتساب الإدارة</label><input id="bf-wa" dir="ltr" value="${esc(b.ownerWhatsapp)}" /></div>
+              <div class="field"><label>رقم فودافون كاش</label><input id="bf-vf" dir="ltr" value="${esc(b.vodafoneCashNumber)}" /></div>
+              <div class="field"><label>رقم أورنج كاش</label><input id="bf-or" dir="ltr" value="${esc(b.orangeCashNumber)}" /></div>
+              <div class="field"><label>رقم اتصالات كاش</label><input id="bf-et" dir="ltr" value="${esc(b.etisalatCashNumber)}" /></div>
+              <div class="field"><label>أكواد الخصم (مثال: ALSHBAH10:10)</label><input id="bf-pr" dir="ltr" value="${esc(Object.entries(b.promoCodes || {}).map(([k,v]) => `${k}:${Math.round(v*100)}`).join(', '))}" /></div>
+              <button type="submit" class="btn btn-blue btn-full">حفظ ونشر على الموقع فوراً</button>
+            </form>
+          </div>
+          <a href="${SITE_URL}" target="_blank" class="btn btn-outline btn-full">فتح الموقع المباشر</a>
+        `;
+        document.getElementById('brand-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const promos = {};
+          document.getElementById('bf-pr').value.split(',').forEach((pair) => {
+            const [k, pct] = pair.split(':').map((x) => (x || '').trim());
+            if (k && Number(pct) > 0 && Number(pct) < 100) promos[k.toUpperCase()] = Number(pct) / 100;
+          });
+          const updated = {
+            ...state.brand,
+            standardShippingFee: Number(document.getElementById('bf-ship').value) || 0,
+            ownerWhatsapp: document.getElementById('bf-wa').value.trim(),
+            vodafoneCashNumber: document.getElementById('bf-vf').value.trim(),
+            orangeCashNumber: document.getElementById('bf-or').value.trim(),
+            etisalatCashNumber: document.getElementById('bf-et').value.trim(),
+            promoCodes: promos
+          };
+          const res = await api('/admin/brand', { method: 'PUT', body: JSON.stringify(updated) });
+          state.brand = res.brand || updated;
+          toast('تم الحفظ والنشر على الموقع');
+        };
+      }
+    }
+
+    if (state.pin) {
+      loadAll().catch(() => { state.pin = ''; render(); });
+    } else {
+      render();
+    }
+  </script>
+</body>
+</html>

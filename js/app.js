@@ -345,6 +345,7 @@
     els.mobileNavLinks.innerHTML = `
       <a href="#/" class="mobile-link">${esc(tr.navHome)}</a>
       <a href="#/shop" class="mobile-link">${esc(tr.navShop)}</a>
+      <a href="#/orders" class="mobile-link">${lang() === 'ar' ? 'طلباتي / الإشعارات' : 'my orders'}</a>
       <a href="#/shop?category=Hoodies" class="mobile-link">${esc(tr.navHoodies)}</a>
       <a href="#/shop?category=Tees" class="mobile-link">${esc(tr.navTees)}</a>
       <a href="#/shop?category=Bottoms" class="mobile-link">${esc(tr.navBottoms)}</a>
@@ -403,6 +404,7 @@
         <div class="footer-links-mini">
           <a href="#/">${esc(tr.navHome)}</a>
           <a href="#/shop">${esc(tr.navShop)}</a>
+          <a href="#/orders">${lang() === 'ar' ? 'طلباتي' : 'my orders'}</a>
           <a href="#/contact">${esc(tr.navContact)}</a>
           <button type="button" id="footer-size-guide-btn">${esc(tr.sizeGuideBtn)}</button>
         </div>
@@ -598,8 +600,9 @@
 
   function renderHome() {
     const tr = t();
-    const { brand } = Store.getState();
+    const { brand, myOrders } = Store.getState();
     const icons = socialIcons();
+    const hasApproved = myOrders.some((o) => o.status === 'approved');
 
     // Public Gateway: NO Manage/Admin button visible! Tap ALSHBAH 5 times for admin.
     els.main.innerHTML = `
@@ -615,6 +618,7 @@
           <nav class="gateway-menu" aria-label="Main Menu">
             <a href="#/" class="gateway-btn">${esc(tr.navHome)}</a>
             <a href="#/shop" class="gateway-btn">${esc(tr.navShop)}</a>
+            <a href="#/orders" class="gateway-btn">${lang() === 'ar' ? (hasApproved ? 'طلباتي (تمت الموافقة ✓)' : 'طلباتي / حالة الطلب') : 'my orders'}</a>
             <a href="#/contact" class="gateway-btn">${esc(tr.navContact)}</a>
           </nav>
         </div>
@@ -1723,8 +1727,19 @@
         btn.addEventListener('click', async () => {
           const id = btn.dataset.orderId;
           const nextStatus = btn.dataset.orderAction;
-          await Store.updateOrderStatus(id, nextStatus);
+          const updated = await Store.updateOrderStatus(id, nextStatus);
           showToast(statusLabel(nextStatus));
+          if (updated && updated.customer && updated.customer.whatsapp) {
+            const msg =
+              nextStatus === 'approved'
+                ? (isAr
+                    ? `أهلاً ${updated.customer.name}، تمت الموافقة على طلبك رقم ${updated.id} من ALSHBAH بقيمة ${Store.formatMoney(updated.total)} وجاري تجهيزه للشحن!`
+                    : `Hi ${updated.customer.name}, your ALSHBAH order ${updated.id} (${Store.formatMoney(updated.total)}) has been APPROVED!`)
+                : (isAr
+                    ? `أهلاً ${updated.customer.name}، نعتذر لك، تم رفض طلبك رقم ${updated.id} من ALSHBAH. تواصل معنا للتفاصيل.`
+                    : `Hi ${updated.customer.name}, your ALSHBAH order ${updated.id} was rejected.`);
+            window.open(waUrl(updated.customer.whatsapp, msg), '_blank', 'noopener,noreferrer');
+          }
           renderManage();
         });
       });
@@ -2098,6 +2113,88 @@
     }
   }
 
+  function renderMyOrders() {
+    const isAr = lang() === 'ar';
+    const { myOrders } = Store.getState();
+
+    els.main.innerHTML = `
+      <div class="page-hero-bar">
+        <div class="container" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:12px;">
+          <div>
+            <span class="pixel-label">ALSHBAH // ${isAr ? 'متابعة الطلبات' : 'order tracking'}</span>
+            <h1>${isAr ? 'طلباتي وإشعارات الحالة' : 'my orders'}</h1>
+          </div>
+          <button type="button" class="btn-outline-sm" id="sync-my-orders-btn">${isAr ? 'تحديث الحالة الآن' : 'refresh status'}</button>
+        </div>
+      </div>
+
+      <div class="container" style="padding: 28px 16px 72px; max-width:760px;">
+        <form id="lookup-order-form" style="display:flex; gap:8px; margin-bottom:24px;">
+          <input id="lookup-order-input" class="input-minimal" style="flex:1;" dir="ltr" placeholder="${isAr ? 'اكتب رقم الطلب مثل: ALSHBAH-123456' : 'ALSHBAH-123456'}" required />
+          <button type="submit" class="btn-primary" style="padding:10px 18px;">${isAr ? 'بحث' : 'track'}</button>
+        </form>
+
+        <div id="my-orders-list">
+          ${
+            myOrders.length
+              ? myOrders
+                  .map((o) => {
+                    const statusCls =
+                      o.status === 'approved'
+                        ? 'status-approved'
+                        : o.status === 'rejected'
+                        ? 'status-rejected'
+                        : 'status-pending';
+                    const noticeMsg =
+                      o.status === 'approved'
+                        ? (isAr ? '✓ تمت الموافقة على طلبك من الإدارة وجاري تجهيزه للشحن.' : '✓ Your order has been approved and is being prepared!')
+                        : o.status === 'rejected'
+                        ? (isAr ? '✕ نعتذر لك، تم رفض هذا الطلب. تواصل معنا عبر واتساب.' : '✕ This order was rejected. Please contact us.')
+                        : (isAr ? '⏳ طلبك قيد المراجعة وفي انتظار موافقة الإدارة.' : '⏳ Waiting for admin approval.');
+                    return `
+                    <div class="panel-box" style="margin-bottom:16px;">
+                      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+                        <strong class="mono-val">${esc(o.id)}</strong>
+                        <span class="status-badge ${statusCls}">${esc(statusLabel(o.status))}</span>
+                      </div>
+                      <p style="font-size:0.9rem; font-weight:600; margin-bottom:10px;">${esc(noticeMsg)}</p>
+                      <div style="font-size:0.84rem; color:var(--ink-muted);">
+                        ${(o.items || []).map((i) => `<div>• ${esc(isAr ? (i.nameAr || i.name) : i.name)} (${esc(sizeDisplay(i.size))}) × ${i.quantity}</div>`).join('')}
+                        <div style="margin-top:6px; color:#000;"><strong>${isAr ? 'الإجمالي:' : 'Total:'}</strong> ${Store.formatMoney(o.total)}</div>
+                      </div>
+                    </div>
+                  `;
+                  })
+                  .join('')
+              : `<div class="empty-state"><h3>${isAr ? 'لا توجد طلبات مسجلة على هذا الجهاز' : 'no orders yet'}</h3><p>${isAr ? 'يمكنك البحث برقم الطلب بالأعلى أو تصفح المتجر.' : 'enter an order # above or browse the shop.'}</p><a href="#/shop" class="btn-primary">${esc(t().exploreShop)}</a></div>`
+          }
+        </div>
+      </div>
+    `;
+
+    document.getElementById('sync-my-orders-btn').addEventListener('click', async () => {
+      await Store.syncMyOrders();
+      renderMyOrders();
+      showToast(isAr ? 'تم تحديث حالة الطلبات' : 'orders refreshed');
+    });
+
+    document.getElementById('lookup-order-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('lookup-order-input').value.trim().toUpperCase();
+      if (!id) return;
+      const found = await Store.refreshOrder(id);
+      if (found) {
+        const { myOrders: list } = Store.getState();
+        if (!list.some((x) => x.id === found.id)) {
+          list.unshift(found);
+        }
+        renderMyOrders();
+      } else {
+        showToast(isAr ? 'لم يتم العثور على هذا الرقم' : 'order not found');
+      }
+    });
+  }
+
   // ==========================================================================
   // Router & Global Boot
   // ==========================================================================
@@ -2127,6 +2224,11 @@
       renderProductDetails(id);
     } else if (path === '/checkout') {
       renderCheckout();
+    } else if (path === '/orders') {
+      Store.syncMyOrders().then(() => {
+        if ((window.location.hash || '').startsWith('#/orders')) renderMyOrders();
+      });
+      renderMyOrders();
     } else if (path === '/contact') {
       renderContact();
     } else if (path === '/manage') {
