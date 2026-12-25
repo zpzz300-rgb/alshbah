@@ -200,7 +200,7 @@
       const imgUrl = (product.images && product.images[0]) ? product.images[0] : '';
       let mat;
       if (imgUrl) {
-        const resolved = imgUrl.startsWith('data:') || imgUrl.startsWith('http') ? imgUrl : `../${imgUrl}`;
+        const resolved = imgUrl.startsWith('data:') || imgUrl.startsWith('http') || imgUrl.startsWith('../') ? imgUrl : `../${imgUrl}`;
         const tex = new THREE.TextureLoader().load(resolved);
         tex.colorSpace = THREE.SRGBColorSpace;
         mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
