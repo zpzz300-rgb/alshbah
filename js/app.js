@@ -2129,8 +2129,8 @@
       </div>
 
       <div class="container" style="padding: 28px 16px 72px; max-width:760px;">
-        <form id="lookup-order-form" style="display:flex; gap:8px; margin-bottom:24px;">
-          <input id="lookup-order-input" class="input-minimal" style="flex:1;" dir="ltr" placeholder="${isAr ? 'اكتب رقم الطلب مثل: ALSHBAH-123456' : 'ALSHBAH-123456'}" required />
+        <form id="lookup-order-form" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:24px;">
+          <input id="lookup-order-input" class="input-minimal" style="flex:1; min-width:200px;" dir="ltr" placeholder="${isAr ? 'اكتب رقم الواتساب (010...) أو رقم الطلب (ALSHBAH-123456)' : 'WhatsApp phone or Order # (ALSHBAH-123456)'}" required />
           <button type="submit" class="btn-primary" style="padding:10px 18px;">${isAr ? 'بحث' : 'track'}</button>
         </form>
 
@@ -2180,8 +2180,19 @@
 
     document.getElementById('lookup-order-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const id = document.getElementById('lookup-order-input').value.trim().toUpperCase();
-      if (!id) return;
+      const raw = document.getElementById('lookup-order-input').value.trim();
+      if (!raw) return;
+      if (/^\+?[\d\s\-]{7,}$/.test(raw)) {
+        const list = await Store.lookupOrdersByPhone(raw);
+        if (list.length) {
+          renderMyOrders();
+          showToast(isAr ? `تم العثور على ${list.length} طلبات` : `Found ${list.length} orders`);
+        } else {
+          showToast(isAr ? 'لا توجد طلبات مسجلة لهذا الرقم' : 'no orders found for this phone');
+        }
+        return;
+      }
+      const id = raw.toUpperCase();
       const found = await Store.refreshOrder(id);
       if (found) {
         const { myOrders: list } = Store.getState();

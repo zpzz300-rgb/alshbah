@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>المتجر الإلكتروني</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg: #ffffff; --surface: #f7f7f7; --ink: #0a0a0a; --muted: #666666; --border: #e5e5e5; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Cairo', sans-serif; background: var(--bg); color: var(--ink); line-height: 1.6; }
+    header { position: sticky; top: 0; z-index: 20; background: #fff; border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.05rem; letter-spacing: 0.04em; }
+    .brand img { width: 32px; height: 32px; border-radius: 6px; object-fit: cover; }
+    .nav-btns { display: flex; gap: 8px; align-items: center; }
+    .btn { border: 1px solid var(--ink); background: var(--ink); color: #fff; padding: 8px 14px; font-family: inherit; font-weight: 700; font-size: 0.84rem; cursor: pointer; border-radius: 4px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn-outline { background: #fff; color: var(--ink); }
+    .btn-sm { padding: 6px 10px; font-size: 0.78rem; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 18px 16px 72px; }
+    .hero { border: 1px solid var(--border); background: var(--surface); padding: 28px 20px; text-align: center; margin-bottom: 20px; border-radius: 6px; }
+    .hero h1 { font-size: 1.6rem; font-weight: 800; margin-bottom: 6px; }
+    .hero p { color: var(--muted); font-size: 0.9rem; }
+    .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 16px; }
+    .chip { border: 1px solid var(--border); background: #fff; padding: 6px 14px; font-family: inherit; font-weight: 700; font-size: 0.82rem; cursor: pointer; white-space: nowrap; border-radius: 999px; }
+    .chip.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    @media (min-width: 720px) { .grid { grid-template-columns: repeat(4, 1fr); gap: 18px; } }
+    .card { border: 1px solid var(--border); background: #fff; border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; cursor: pointer; }
+    .card-img { aspect-ratio: 1 / 1; background: var(--surface); display: flex; align-items: center; justify-content: center; color: #999; font-weight: 700; position: relative; overflow: hidden; }
+    .card-img img { width: 100%; height: 100%; object-fit: cover; }
+    .badge { position: absolute; top: 8px; right: 8px; background: #000; color: #fff; font-size: 0.7rem; padding: 2px 8px; font-weight: 700; border-radius: 4px; }
+    .card-body { padding: 10px 12px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+    .card-title { font-size: 0.9rem; font-weight: 700; margin-bottom: 4px; }
+    .price-row { display: flex; gap: 8px; align-items: center; font-size: 0.88rem; font-weight: 800; }
+    .old-price { text-decoration: line-through; color: var(--muted); font-weight: 400; font-size: 0.78rem; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 50; display: none; align-items: center; justify-content: center; padding: 16px; }
+    .modal-bg.open { display: flex; }
+    .modal { background: #fff; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; border-radius: 8px; padding: 18px; position: relative; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 4px; }
+    .field input, .field select, .field textarea { width: 100%; padding: 10px 12px; border: 1px solid #ccc; border-radius: 4px; font-family: inherit; font-size: 0.9rem; }
+    .variant-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+    .v-btn { border: 1px solid #000; background: #fff; padding: 6px 12px; font-weight: 700; cursor: pointer; border-radius: 4px; font-family: inherit; }
+    .v-btn.active { background: #000; color: #fff; }
+    .invoice-box { border: 2px solid #000; padding: 16px; border-radius: 6px; margin-top: 12px; font-size: 0.88rem; line-height: 1.9; }
+    .row-sb { display: flex; justify-content: space-between; gap: 10px; }
+    .empty { text-align: center; padding: 48px 16px; color: var(--muted); }
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #000; color: #fff; padding: 10px 18px; border-radius: 6px; font-size: 0.85rem; z-index: 99; display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand" id="hdr-brand"><span>ALSHBAH SAAS</span></div>
+    <div class="nav-btns">
+      <button class="btn btn-outline btn-sm" id="nav-orders-btn">طلباتي</button>
+      <button class="btn btn-sm" id="nav-cart-btn">السلة (<span id="cart-count">0</span>)</button>
+    </div>
+  </header>
+
+  <main class="container" id="main">
+    <div class="empty">جاري تحميل المتجر...</div>
+  </main>
+
+  <div class="modal-bg" id="modal-bg">
+    <div class="modal" id="modal-body"></div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const API = 'https://tkkykwbmryrzqmjdlreg.supabase.co/functions/v1/saas-api';
+    const params = new URLSearchParams(window.location.search);
+    const slug = params.get('id') || '';
+
+    const state = {
+      store: null,
+      products: [],
+      category: 'الكل',
+      cart: [],
+      myOrders: JSON.parse(localStorage.getItem('saas_orders_' + slug) || '[]'),
+      view: 'shop'
+    };
+
+    const $main = document.getElementById('main');
+    const $modalBg = document.getElementById('modal-bg');
+    const $modalBody = document.getElementById('modal-body');
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      setTimeout(() => { t.style.display = 'none'; }, 2400);
+    }
+    function updateCartBadge() {
+      document.getElementById('cart-count').textContent = state.cart.reduce((s, i) => s + i.quantity, 0);
+    }
+    function closeModal() { $modalBg.classList.remove('open'); }
+    $modalBg.addEventListener('click', (e) => { if (e.target === $modalBg) closeModal(); });
+
+    async function loadStore() {
+      if (!slug) {
+        $main.innerHTML = '<div class="empty"><h3>رابط المتجر غير مكتمل</h3><p>افتح الرابط من داخل تطبيق الإدارة.</p></div>';
+        return;
+      }
+      try {
+        const res = await fetch(`${API}/public/${encodeURIComponent(slug)}`);
+        const data = await res.json();
+        if (!res.ok) {
+          $main.innerHTML = `<div class="empty"><h3>${esc(data.error || 'المتجر غير متاح حالياً')}</h3></div>`;
+          return;
+        }
+        state.store = data.store;
+        state.products = data.products || [];
+        document.title = state.store.storeName;
+        const logo = state.store.settings?.logoBase64;
+        document.getElementById('hdr-brand').innerHTML = `${logo ? `<img src="${esc(logo)}" alt="" />` : ''}<span>${esc(state.store.storeName)}</span>`;
+        render();
+      } catch (e) {
+        $main.innerHTML = '<div class="empty"><h3>تعذر الاتصال بالسيرفر</h3></div>';
+      }
+    }
+
+    function render() {
+      if (state.view === 'orders') return renderOrders();
+      const cats = ['الكل', ...new Set(state.products.map((p) => p.category || 'عام'))];
+      const list = state.category === 'الكل' ? state.products : state.products.filter((p) => (p.category || 'عام') === state.category);
+      const cur = state.store.settings?.currencySymbol || 'جنيه ';
+
+      $main.innerHTML = `
+        <div class="hero">
+          <h1>${esc(state.store.storeName)}</h1>
+          <p>${esc(state.store.settings?.tagline || 'تسوق أحدث المنتجات واطلب الآن بكل سهولة')}</p>
+        </div>
+        <div class="chips">
+          ${cats.map((c) => `<button class="chip ${c === state.category ? 'active' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}
+        </div>
+        ${list.length ? `
+          <div class="grid">
+            ${list.map((p) => `
+              <div class="card" data-pid="${esc(p.id)}">
+                <div class="card-img">
+                  ${p.images && p.images[0] ? `<img src="${esc(p.images[0])}" alt="${esc(p.name)}" />` : `<span>${esc(p.category || 'منتج')}</span>`}
+                  ${p.compare_at_price && Number(p.compare_at_price) > Number(p.price) ? `<span class="badge">خصم</span>` : ''}
+                </div>
+                <div class="card-body">
+                  <div class="card-title">${esc(p.name)}</div>
+                  <div class="price-row">
+                    <span>${Number(p.price)} ${esc(cur)}</span>
+                    ${p.compare_at_price ? `<span class="old-price">${Number(p.compare_at_price)}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        ` : '<div class="empty">لا توجد منتجات في هذا القسم حالياً</div>'}
+      `;
+
+      $main.querySelectorAll('[data-cat]').forEach((b) => {
+        b.onclick = () => { state.category = b.dataset.cat; render(); };
+      });
+      $main.querySelectorAll('[data-pid]').forEach((c) => {
+        c.onclick = () => openProduct(c.dataset.pid);
+      });
+    }
+
+    function openProduct(id) {
+      const p = state.products.find((x) => x.id === id);
+      if (!p) return;
+      const variants = (p.variants && p.variants.length) ? p.variants : ['قياسي'];
+      let chosen = variants[0];
+      const cur = state.store.settings?.currencySymbol || 'جنيه ';
+
+      $modalBody.innerHTML = `
+        <div class="row-sb" style="margin-bottom:10px;">
+          <strong>${esc(p.name)}</strong>
+          <button class="btn btn-outline btn-sm" id="m-close">إغلاق</button>
+        </div>
+        ${p.images && p.images[0] ? `<img src="${esc(p.images[0])}" style="width:100%; max-height:280px; object-fit:cover; border-radius:6px; margin-bottom:10px;" />` : ''}
+        <div style="font-size:1.1rem; font-weight:800; margin-bottom:8px;">${Number(p.price)} ${esc(cur)}</div>
+        ${p.specs && p.specs.length ? `<div style="font-size:0.84rem; color:#555; margin-bottom:10px;">${p.specs.map((s) => `• ${esc(s)}`).join('<br>')}</div>` : ''}
+        <div style="font-size:0.82rem; font-weight:700;">اختر الخيار / المقاس:</div>
+        <div class="variant-row">
+          ${variants.map((v, idx) => `<button type="button" class="v-btn ${idx === 0 ? 'active' : ''}" data-v="${esc(v)}">${esc(v)}</button>`).join('')}
+        </div>
+        <button class="btn" style="width:100%;" id="add-cart-btn">أضف للسلة</button>
+      `;
+      $modalBg.classList.add('open');
+      document.getElementById('m-close').onclick = closeModal;
+      $modalBody.querySelectorAll('[data-v]').forEach((b) => {
+        b.onclick = () => {
+          chosen = b.dataset.v;
+          $modalBody.querySelectorAll('[data-v]').forEach((x) => x.classList.remove('active'));
+          b.classList.add('active');
+        };
+      });
+      document.getElementById('add-cart-btn').onclick = () => {
+        const ex = state.cart.find((i) => i.product.id === p.id && i.variant === chosen);
+        if (ex) ex.quantity += 1;
+        else state.cart.push({ product: p, variant: chosen, quantity: 1 });
+        updateCartBadge();
+        closeModal();
+        toast('تمت الإضافة للسلة');
+      };
+    }
+
+    function openCart() {
+      if (!state.cart.length) {
+        $modalBody.innerHTML = '<div class="empty"><h3>السلة فارغة</h3><button class="btn btn-outline btn-sm" id="m-close" style="margin-top:10px;">إغلاق</button></div>';
+        $modalBg.classList.add('open');
+        document.getElementById('m-close').onclick = closeModal;
+        return;
+      }
+      const ship = Number(state.store.settings?.standardShippingFee ?? 65);
+      const sub = state.cart.reduce((s, i) => s + Number(i.product.price) * i.quantity, 0);
+      const total = sub + ship;
+      const vf = state.store.settings?.vodafoneCashNumber || '';
+      const og = state.store.settings?.orangeCashNumber || '';
+      const et = state.store.settings?.etisalatCashNumber || '';
+
+      $modalBody.innerHTML = `
+        <div class="row-sb" style="margin-bottom:12px;">
+          <strong>إتمام الطلب</strong>
+          <button class="btn btn-outline btn-sm" id="m-close">إغلاق</button>
+        </div>
+        <div style="border:1px solid #eee; padding:10px; border-radius:6px; margin-bottom:12px; font-size:0.86rem;">
+          ${state.cart.map((i, idx) => `
+            <div class="row-sb" style="margin-bottom:6px;">
+              <span>${esc(i.product.name)} (${esc(i.variant)}) × ${i.quantity}</span>
+              <span><strong>${Number(i.product.price) * i.quantity} ج</strong> <button type="button" data-del="${idx}" style="border:none; background:none; color:red; cursor:pointer;">✕</button></span>
+            </div>
+          `).join('')}
+          <hr style="margin:8px 0; border:none; border-top:1px solid #eee;" />
+          <div class="row-sb"><span>الشحن:</span><span>${ship} جنيه</span></div>
+          <div class="row-sb" style="font-weight:800; font-size:0.95rem; margin-top:4px;"><span>الإجمالي:</span><span>${total} جنيه</span></div>
+        </div>
+        <form id="chk-form">
+          <div class="field"><label>الاسم بالكامل</label><input id="c-name" required /></div>
+          <div class="field"><label>رقم الواتساب</label><input id="c-phone" dir="ltr" required placeholder="010..." /></div>
+          <div class="field"><label>العنوان بالتفصيل</label><input id="c-addr" required /></div>
+          <div class="field">
+            <label>طريقة الدفع</label>
+            <select id="c-pay">
+              <option value="cash">الدفع عند الاستلام (كاش)</option>
+              ${vf ? `<option value="vodafone">فودافون كاش (${esc(vf)})</option>` : ''}
+              ${og ? `<option value="orange">أورنج كاش (${esc(og)})</option>` : ''}
+              ${et ? `<option value="etisalat">اتصالات كاش (${esc(et)})</option>` : ''}
+            </select>
+          </div>
+          <div class="field" id="wallet-extra" style="display:none;">
+            <label>الرقم المحوّل منه</label>
+            <input id="c-sender" dir="ltr" placeholder="010..." />
+          </div>
+          <button type="submit" class="btn" style="width:100%;">تأكيد وإرسال الطلب</button>
+        </form>
+      `;
+      $modalBg.classList.add('open');
+      document.getElementById('m-close').onclick = closeModal;
+      $modalBody.querySelectorAll('[data-del]').forEach((b) => {
+        b.onclick = () => { state.cart.splice(Number(b.dataset.del), 1); updateCartBadge(); openCart(); };
+      });
+      const paySel = document.getElementById('c-pay');
+      paySel.onchange = () => {
+        document.getElementById('wallet-extra').style.display = paySel.value === 'cash' ? 'none' : 'block';
+      };
+      document.getElementById('chk-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const ordId = `INV-${Math.floor(100000 + Math.random() * 900000)}`;
+        const payload = {
+          id: ordId,
+          customer: {
+            name: document.getElementById('c-name').value.trim(),
+            whatsapp: document.getElementById('c-phone').value.trim(),
+            address: document.getElementById('c-addr').value.trim(),
+          },
+          items: state.cart.map((i) => ({
+            id: i.product.id,
+            name: i.product.name,
+            size: i.variant,
+            quantity: i.quantity,
+            lineTotal: Number(i.product.price) * i.quantity
+          })),
+          shippingCost: ship,
+          discount: 0,
+          total,
+          paymentMethod: paySel.value,
+          paymentDetails: paySel.value === 'cash' ? {} : { senderPhone: document.getElementById('c-sender').value.trim(), paidAmount: total }
+        };
+        const res = await fetch(`${API}/public/${encodeURIComponent(slug)}/orders`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) { toast(data.error || 'حدث خطأ'); return; }
+        state.myOrders.unshift(data.order);
+        localStorage.setItem('saas_orders_' + slug, JSON.stringify(state.myOrders));
+        state.cart = [];
+        updateCartBadge();
+        showInvoice(data.order);
+      };
+    }
+
+    function showInvoice(o) {
+      const dt = new Date(o.created_at || Date.now());
+      const dateStr = `${String(dt.getDate()).padStart(2,'0')} / ${String(dt.getMonth()+1).padStart(2,'0')} / ${dt.getFullYear()}`;
+      const itemsText = (o.items || []).map((i) => `${i.name} (${i.size})${(o.items || []).length > 1 ? ` × ${i.quantity}` : ''}`).join(' + ');
+      const qtySum = (o.items || []).reduce((s, i) => s + Number(i.quantity || 1), 0);
+      const prodPrice = Number(o.total || 0) - Number(o.shipping_cost || 0);
+      const shipPrice = Number(o.shipping_cost || 0);
+      const totalPrice = Number(o.total || 0);
+
+      const invTxt = [
+        state.store.storeName, '', 'OFFICIAL INVOICE', '', '━━━━━━━━━━━━━━━━━━━━', '',
+        `رقم الفاتورة: ${o.id}`, '', `التاريخ: ${dateStr}`, '', `اسم العميل: ${o.customer.name}`, '',
+        `رقم الهاتف: ${o.customer.whatsapp}`, '', `المنتج / الجهاز: ${itemsText}`, '', `الكمية: ${qtySum}`, '',
+        `سعر المنتج: ${prodPrice} جنيه`, '', `الشحن: ${shipPrice} جنيه`, '', '━━━━━━━━━━━━━━━━━━━━', '',
+        `الإجمالي: ${totalPrice} جنيه`, '', '━━━━━━━━━━━━━━━━━━━━'
+      ].join('\n');
+      const ownerWa = String(state.store.settings?.ownerWhatsapp || '').replace(/\D/g, '');
+      const waHref = `https://wa.me/${ownerWa.startsWith('0') ? '2' + ownerWa : ownerWa}?text=${encodeURIComponent(invTxt)}`;
+
+      $modalBody.innerHTML = `
+        <div style="text-align:center;">
+          <div style="font-weight:800; font-size:1.1rem;">${esc(state.store.storeName)}</div>
+          <div style="font-size:0.78rem; color:#666; letter-spacing:0.15em;">OFFICIAL INVOICE</div>
+        </div>
+        <div class="invoice-box">
+          <div class="row-sb"><strong>رقم الفاتورة:</strong><span>${esc(o.id)}</span></div>
+          <div class="row-sb"><strong>التاريخ:</strong><span dir="ltr">${esc(dateStr)}</span></div>
+          <div class="row-sb"><strong>اسم العميل:</strong><span>${esc(o.customer.name)}</span></div>
+          <div class="row-sb"><strong>رقم الهاتف:</strong><span dir="ltr">${esc(o.customer.whatsapp)}</span></div>
+          <div class="row-sb"><strong>المنتج / الجهاز:</strong><span>${esc(itemsText)}</span></div>
+          <div class="row-sb"><strong>الكمية:</strong><span>${qtySum}</span></div>
+          <div class="row-sb"><strong>سعر المنتج:</strong><span>${prodPrice} جنيه</span></div>
+          <div class="row-sb"><strong>الشحن:</strong><span>${shipPrice} جنيه</span></div>
+          <hr style="margin:8px 0; border:none; border-top:2px solid #000;" />
+          <div class="row-sb" style="font-weight:800; font-size:1rem;"><strong>الإجمالي:</strong><span>${totalPrice} جنيه</span></div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; margin-top:14px;">
+          <a href="${esc(waHref)}" target="_blank" class="btn">إرسال الفاتورة للمتجر على واتساب</a>
+          <button class="btn btn-outline" onclick="window.print()">طباعة الفاتورة</button>
+          <button class="btn btn-outline" id="m-close">إغلاق</button>
+        </div>
+      `;
+      $modalBg.classList.add('open');
+      document.getElementById('m-close').onclick = closeModal;
+    }
+
+    function renderOrders() {
+      $main.innerHTML = `
+        <div style="max-width:720px; margin:0 auto;">
+          <div class="row-sb" style="align-items:center; margin-bottom:16px;">
+            <h2>طلباتي السابقة</h2>
+            <button class="btn btn-outline btn-sm" id="back-shop-btn">العودة للمتجر</button>
+          </div>
+          <form id="search-ord-form" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px;">
+            <input id="search-ord-q" style="flex:1; min-width:190px; padding:10px; border:1px solid #ccc; border-radius:4px;" dir="ltr" placeholder="ابحث برقم الواتساب أو رقم الفاتورة" required />
+            <button type="submit" class="btn">بحث</button>
+          </form>
+          <div id="ord-results">
+            ${state.myOrders.length ? state.myOrders.map((o) => `
+              <div style="border:1px solid #ddd; border-radius:6px; padding:12px; margin-bottom:12px;">
+                <div class="row-sb"><strong>${esc(o.id)}</strong><span>${o.status === 'approved' ? '✅ تمت الموافقة' : o.status === 'rejected' ? '❌ مرفوض' : '⏳ قيد المراجعة'}</span></div>
+                <div style="font-size:0.86rem; color:#555; margin-top:6px;">
+                  ${(o.items || []).map((i) => `<div>• ${esc(i.name)} (${esc(i.size)}) × ${i.quantity}</div>`).join('')}
+                  <div style="color:#000; font-weight:700; margin-top:4px;">الإجمالي: ${Number(o.total)} جنيه</div>
+                </div>
+              </div>
+            `).join('') : '<div class="empty">لا توجد طلبات مسجلة بعد</div>'}
+          </div>
+        </div>
+      `;
+      document.getElementById('back-shop-btn').onclick = () => { state.view = 'shop'; render(); };
+      document.getElementById('search-ord-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const q = document.getElementById('search-ord-q').value.trim();
+        if (!q) return;
+        const isPhone = /^\+?[\d\s\-]{7,}$/.test(q);
+        const url = isPhone ? `${API}/public/${encodeURIComponent(slug)}/orders/by-phone/${encodeURIComponent(q)}` : `${API}/public/${encodeURIComponent(slug)}/orders/${encodeURIComponent(q.toUpperCase())}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        const list = isPhone ? (data.orders || []) : (data.order ? [data.order] : []);
+        if (list.length) {
+          state.myOrders = list;
+          localStorage.setItem('saas_orders_' + slug, JSON.stringify(list));
+          renderOrders();
+        } else {
+          toast('لم يتم العثور على طلبات');
+        }
+      };
+    }
+
+    document.getElementById('nav-cart-btn').onclick = openCart;
+    document.getElementById('nav-orders-btn').onclick = () => { state.view = 'orders'; render(); };
+    loadStore();
+  </script>
+</body>
+</html>

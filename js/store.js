@@ -389,6 +389,21 @@
       return state.myOrders.find((o) => o.id === orderId) || state.orders.find((o) => o.id === orderId) || null;
     },
 
+    async lookupOrdersByPhone(phone) {
+      const res = await cloudRequest(`/orders/by-phone/${encodeURIComponent(phone)}`);
+      if (res && Array.isArray(res.orders)) {
+        res.orders.forEach((o) => {
+          const idx = state.myOrders.findIndex((x) => x.id === o.id);
+          if (idx >= 0) state.myOrders[idx] = o;
+          else state.myOrders.push(o);
+        });
+        state.myOrders.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+        persistLocal();
+        return res.orders;
+      }
+      return [];
+    },
+
     importOrderIfMissing(order) {
       if (!order || !order.id) return;
       const exists = state.orders.some((o) => o.id === order.id);
