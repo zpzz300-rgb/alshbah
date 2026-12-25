@@ -1,0 +1,17 @@
+{
+  "name": "ALshbah Business",
+  "short_name": "ALshbah Biz",
+  "start_url": "/alshbah/business/",
+  "scope": "/alshbah/business/",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#0a4bff",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
