@@ -437,7 +437,65 @@
         });
       } else {
         const b = state.brand || {};
+        const now = new Date();
+        const prevMonth = now.getMonth() === 0 ? new Date(now.getFullYear() - 1, 11) : new Date(now.getFullYear(), now.getMonth() - 1);
+        let todayAll = 0, todayApp = 0, todaySales = 0;
+        let monthApp = 0, monthSales = 0;
+        let lastApp = 0, lastSales = 0;
+        let totApp = 0, totPend = 0, totRej = 0, totProd = 0, totShip = 0, totGrand = 0;
+
+        (state.orders || []).forEach((o) => {
+          const dt = o.createdAt ? new Date(o.createdAt) : null;
+          const isToday = dt && dt.getFullYear() === now.getFullYear() && dt.getMonth() === now.getMonth() && dt.getDate() === now.getDate();
+          const isMonth = dt && dt.getFullYear() === now.getFullYear() && dt.getMonth() === now.getMonth();
+          const isLast = dt && dt.getFullYear() === prevMonth.getFullYear() && dt.getMonth() === prevMonth.getMonth();
+          if (isToday) todayAll++;
+          if (o.status === 'approved') {
+            totApp++;
+            const prodOnly = Math.max(0, Number(o.total || 0) - Number(o.shippingCost || 0));
+            totProd += prodOnly;
+            totShip += Number(o.shippingCost || 0);
+            totGrand += Number(o.total || 0);
+            if (isToday) { todayApp++; todaySales += prodOnly; }
+            if (isMonth) { monthApp++; monthSales += prodOnly; }
+            if (isLast) { lastApp++; lastSales += prodOnly; }
+          } else if (o.status === 'rejected') {
+            totRej++;
+          } else {
+            totPend++;
+          }
+        });
+
+        const totalOrders = Math.max(1, totApp + totPend + totRej);
+        const pApp = Math.round((totApp / totalOrders) * 360);
+        const pPend = Math.round((totPend / totalOrders) * 360);
+
         body.innerHTML = `
+          <div class="card">
+            <h3 style="font-size:16px; margin-bottom:12px;">حسابات الأرباح والمبيعات</h3>
+            <div style="display:flex; align-items:center; gap:14px;">
+              <div style="width:120px; height:120px; border-radius:50%; background:conic-gradient(#16a34a 0deg ${pApp}deg, #f59e0b ${pApp}deg ${pApp + pPend}deg, #ef4444 ${pApp + pPend}deg 360deg); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                <div style="width:86px; height:86px; border-radius:50%; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;">
+                  <strong style="font-size:14px;">${Math.round(totProd)} ج</strong>
+                  <span style="font-size:10px; color:#64748b;">اليوم: ${todayAll} طلب</span>
+                </div>
+              </div>
+              <div style="flex:1; font-size:12px; line-height:1.7;">
+                <div>🟢 <strong>النهارده (${todayApp} مقبول):</strong> ${Math.round(todaySales)} جنيه</div>
+                <div>🔵 <strong>الشهر ده (${monthApp} مقبول):</strong> ${Math.round(monthSales)} جنيه</div>
+                <div>🟡 <strong>الشهر اللي فات (${lastApp}):</strong> ${Math.round(lastSales)} جنيه</div>
+                <div style="color:#64748b;">معلق: ${totPend} · مرفوض: ${totRej}</div>
+              </div>
+            </div>
+            <hr style="border:none; border-top:1px solid #e2e8f0; margin:12px 0;" />
+            <div style="font-size:12px; line-height:1.8;">
+              <strong>الحساب طلع إزاي:</strong><br/>
+              • طلبات مقبولة: ${totApp} طلب<br/>
+              • صافي مبيعات المنتجات: ${Math.round(totProd)} جنيه<br/>
+              • إجمالي الشحن المحصّل: ${Math.round(totShip)} جنيه<br/>
+              • الإجمالي الكلي بالفواتير: ${Math.round(totGrand)} جنيه
+            </div>
+          </div>
           <div class="card">
             <form id="brand-form">
               <div class="field"><label>سعر الشحن العادي (0 = مجاني)</label><input id="bf-ship" type="number" value="${Number(b.standardShippingFee ?? 75)}" /></div>
