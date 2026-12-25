@@ -438,15 +438,19 @@
       } else {
         const b = state.brand || {};
         const now = new Date();
+        const yest = new Date(now.getTime() - 86400000);
         const prevMonth = now.getMonth() === 0 ? new Date(now.getFullYear() - 1, 11) : new Date(now.getFullYear(), now.getMonth() - 1);
-        let todayAll = 0, todayApp = 0, todaySales = 0;
+        let todayAll = 0, todayApp = 0, todaySales = 0, yestSales = 0;
         let monthApp = 0, monthSales = 0;
         let lastApp = 0, lastSales = 0;
         let totApp = 0, totPend = 0, totRej = 0, totProd = 0, totShip = 0, totGrand = 0;
+        const last7 = [0, 0, 0, 0, 0, 0, 0];
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 
         (state.orders || []).forEach((o) => {
           const dt = o.createdAt ? new Date(o.createdAt) : null;
           const isToday = dt && dt.getFullYear() === now.getFullYear() && dt.getMonth() === now.getMonth() && dt.getDate() === now.getDate();
+          const isYest = dt && dt.getFullYear() === yest.getFullYear() && dt.getMonth() === yest.getMonth() && dt.getDate() === yest.getDate();
           const isMonth = dt && dt.getFullYear() === now.getFullYear() && dt.getMonth() === now.getMonth();
           const isLast = dt && dt.getFullYear() === prevMonth.getFullYear() && dt.getMonth() === prevMonth.getMonth();
           if (isToday) todayAll++;
@@ -456,7 +460,13 @@
             totProd += prodOnly;
             totShip += Number(o.shippingCost || 0);
             totGrand += Number(o.total || 0);
+            if (dt) {
+              const dStart = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+              const diff = Math.round((todayStart - dStart) / 86400000);
+              if (diff >= 0 && diff < 7) last7[6 - diff] += prodOnly;
+            }
             if (isToday) { todayApp++; todaySales += prodOnly; }
+            if (isYest) { yestSales += prodOnly; }
             if (isMonth) { monthApp++; monthSales += prodOnly; }
             if (isLast) { lastApp++; lastSales += prodOnly; }
           } else if (o.status === 'rejected') {
@@ -466,26 +476,47 @@
           }
         });
 
+        const dayUp = todaySales >= yestSales && (todaySales > 0 || yestSales === 0);
+        const monthUp = monthSales >= lastSales && (monthSales > 0 || lastSales === 0);
+        const dayPct = yestSales > 0 ? Math.round(((todaySales - yestSales) / yestSales) * 100) : (todaySales > 0 ? 100 : 0);
+        const monthPct = lastSales > 0 ? Math.round(((monthSales - lastSales) / lastSales) * 100) : (monthSales > 0 ? 100 : 0);
+        const dayBadge = `<span style="color:${dayUp ? '#16a34a' : '#dc2626'}; font-weight:800;">${dayUp ? '▲ طالع' : '▼ نازل'} (${dayPct >= 0 ? '+' + dayPct : dayPct}%)</span>`;
+        const monthBadge = `<span style="color:${monthUp ? '#16a34a' : '#dc2626'}; font-weight:800;">${monthUp ? '▲ طالع' : '▼ نازل'} (${monthPct >= 0 ? '+' + monthPct : monthPct}%)</span>`;
+
+        const max7 = Math.max(1, ...last7);
+        const sparkPts = last7.map((v, i) => `${Math.round((i / 6) * 260) + 10},${Math.round(44 - (v / max7) * 34)}`).join(' ');
+        const sparkColor = dayUp ? '#16a34a' : '#dc2626';
+
         const totalOrders = Math.max(1, totApp + totPend + totRej);
         const pApp = Math.round((totApp / totalOrders) * 360);
         const pPend = Math.round((totPend / totalOrders) * 360);
 
         body.innerHTML = `
           <div class="card">
-            <h3 style="font-size:16px; margin-bottom:12px;">حسابات الأرباح والمبيعات</h3>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <h3 style="font-size:16px;">حسابات الأرباح والمبيعات</h3>
+              <span style="font-size:11px; padding:3px 8px; border-radius:999px; background:${monthUp ? '#dcfce7' : '#fee2e2'};">${monthBadge}</span>
+            </div>
             <div style="display:flex; align-items:center; gap:14px;">
               <div style="width:120px; height:120px; border-radius:50%; background:conic-gradient(#16a34a 0deg ${pApp}deg, #f59e0b ${pApp}deg ${pApp + pPend}deg, #ef4444 ${pApp + pPend}deg 360deg); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                 <div style="width:86px; height:86px; border-radius:50%; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;">
-                  <strong style="font-size:14px;">${Math.round(totProd)} ج</strong>
+                  <span style="font-size:13px; color:${dayUp ? '#16a34a' : '#dc2626'}; font-weight:800;">${dayUp ? '▲' : '▼'}</span>
+                  <strong style="font-size:13px;">${Math.round(totProd)} ج</strong>
                   <span style="font-size:10px; color:#64748b;">اليوم: ${todayAll} طلب</span>
                 </div>
               </div>
               <div style="flex:1; font-size:12px; line-height:1.7;">
-                <div>🟢 <strong>النهارده (${todayApp} مقبول):</strong> ${Math.round(todaySales)} جنيه</div>
-                <div>🔵 <strong>الشهر ده (${monthApp} مقبول):</strong> ${Math.round(monthSales)} جنيه</div>
-                <div>🟡 <strong>الشهر اللي فات (${lastApp}):</strong> ${Math.round(lastSales)} جنيه</div>
+                <div>🟢 <strong>النهارده (${todayApp}):</strong> ${Math.round(todaySales)} ج ${dayBadge}</div>
+                <div>🔵 <strong>الشهر ده (${monthApp}):</strong> ${Math.round(monthSales)} ج ${monthBadge}</div>
+                <div>🟡 <strong>الشهر اللي فات (${lastApp}):</strong> ${Math.round(lastSales)} ج</div>
                 <div style="color:#64748b;">معلق: ${totPend} · مرفوض: ${totRej}</div>
               </div>
+            </div>
+            <div style="margin-top:12px;">
+              <div style="font-size:11px; font-weight:700; color:#475569; margin-bottom:4px;">مؤشر الطلوع والنزول (آخر 7 أيام):</div>
+              <svg viewBox="0 0 280 52" style="width:100%; height:52px; background:#f8fafc; border-radius:8px;">
+                <polyline fill="none" stroke="${sparkColor}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${sparkPts}" />
+              </svg>
             </div>
             <hr style="border:none; border-top:1px solid #e2e8f0; margin:12px 0;" />
             <div style="font-size:12px; line-height:1.8;">
