@@ -1,17 +1,19 @@
 /**
- * ALSHBAH — State, Persistence & Server Sync Layer
+ * ALSHBAH — State, Persistence & Live Cloud Sync (Supabase Edge Function)
  */
 
 (function () {
+  const CLOUD_API = 'https://tkkykwbmryrzqmjdlreg.supabase.co/functions/v1/alshbah-api';
+
   const KEYS = {
-    LANG: 'alshbah_lang_v3',
-    BRAND: 'alshbah_brand_v3',
-    PRODUCTS: 'alshbah_products_v3',
-    CART: 'alshbah_cart_v3',
-    PROMO: 'alshbah_promo_v3',
-    ORDERS: 'alshbah_orders_v3',
-    MESSAGES: 'alshbah_messages_v3',
-    ADMIN_PIN: 'alshbah_admin_pin_v3'
+    LANG: 'alshbah_lang_v4',
+    BRAND: 'alshbah_brand_v4',
+    PRODUCTS: 'alshbah_products_v4',
+    CART: 'alshbah_cart_v4',
+    PROMO: 'alshbah_promo_v4',
+    ORDERS: 'alshbah_orders_v4',
+    MESSAGES: 'alshbah_messages_v4',
+    ADMIN_PIN: 'alshbah_admin_pin_v4'
   };
 
   function safeParse(raw, fallback) {
@@ -77,43 +79,24 @@
     notify();
   }
 
-  async function apiRequest(url, options = {}) {
-    if (window.location.protocol === 'file:') return null;
+  async function cloudRequest(subPath, options = {}) {
     try {
       const headers = { ...(options.headers || {}) };
       if (options.body && !headers['Content-Type']) {
         headers['Content-Type'] = 'application/json';
       }
       if (state.adminPin) {
-        headers['X-Admin-Pin'] = state.adminPin;
+        headers['x-admin-pin'] = state.adminPin;
       }
-      const res = await fetch(url, { ...options, headers });
-      if (res.status === 404 || res.status === 405) {
-        return null;
-      }
+      const res = await fetch(`${CLOUD_API}${subPath}`, { ...options, headers });
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
         return { _error: true, status: res.status, ...errBody };
-      }
-      const ct = res.headers.get('content-type') || '';
-      if (!ct.includes('application/json')) {
-        return null;
       }
       return await res.json();
     } catch {
       return null;
     }
-  }
-
-  async function syncCatalogToServer() {
-    if (!state.adminPin) return;
-    await apiRequest('/api/admin/catalog', {
-      method: 'PUT',
-      body: JSON.stringify({
-        brand: state.brand,
-        products: state.products
-      })
-    });
   }
 
   window.AlshbahStore = {
@@ -140,12 +123,12 @@
     },
 
     async initSync() {
-      const pub = await apiRequest('/api/public');
+      const pub = await cloudRequest('/public');
       if (pub && !pub._error) {
         if (pub.brand) {
           state.brand = { ...structuredClone(window.ALSHBAH_DEFAULTS.brand), ...pub.brand };
         }
-        if (Array.isArray(pub.products) && pub.products.length) {
+        if (Array.isArray(pub.products)) {
           state.products = pub.products;
         }
         persistLocal();
@@ -161,7 +144,7 @@
 
     async verifyAdminPin(pin) {
       const cleaned = String(pin || '').trim();
-      const res = await apiRequest('/api/admin/verify', {
+      const res = await cloudRequest('/admin/verify', {
         method: 'POST',
         body: JSON.stringify({ pin: cleaned })
       });
@@ -186,12 +169,12 @@
 
     async loadAdminData() {
       if (!state.adminPin) return;
-      const data = await apiRequest('/api/admin/data');
+      const data = await cloudRequest('/admin/data');
       if (data && !data._error) {
         if (data.brand) {
           state.brand = { ...structuredClone(window.ALSHBAH_DEFAULTS.brand), ...data.brand };
         }
-        if (Array.isArray(data.products) && data.products.length) {
+        if (Array.isArray(data.products)) {
           state.products = data.products;
         }
         if (Array.isArray(data.orders)) {
@@ -361,13 +344,16 @@
         status: 'pending'
       };
 
-      const res = await apiRequest('/api/orders', {
+      const res = await cloudRequest('/orders', {
         method: 'POST',
         body: JSON.stringify(order)
       });
       const savedOrder = (res && res.order) ? res.order : order;
 
-      state.orders.unshift(savedOrder);
+      // Only keep customer's own submitted order in local receipt state if not admin
+      if (state.adminPin) {
+        state.orders.unshift(savedOrder);
+      }
       state.cart = [];
       state.promoCode = '';
       persistLocal();
@@ -375,12 +361,8 @@
     },
 
     async refreshOrder(orderId) {
-      const res = await apiRequest(`/api/orders/${encodeURIComponent(orderId)}`);
+      const res = await cloudRequest(`/orders/${encodeURIComponent(orderId)}`);
       if (res && res.order) {
-        const idx = state.orders.findIndex((o) => o.id === orderId);
-        if (idx >= 0) state.orders[idx] = res.order;
-        else state.orders.unshift(res.order);
-        persistLocal();
         return res.order;
       }
       return state.orders.find((o) => o.id === orderId) || null;
@@ -396,7 +378,7 @@
     },
 
     async updateOrderStatus(orderId, status) {
-      const res = await apiRequest(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
+      const res = await cloudRequest(`/admin/orders/${encodeURIComponent(orderId)}`, {
         method: 'PATCH',
         body: JSON.stringify({ status })
       });
@@ -414,31 +396,39 @@
         createdAt: new Date().toISOString(),
         ...msg
       };
-      await apiRequest('/api/messages', {
+      await cloudRequest('/messages', {
         method: 'POST',
         body: JSON.stringify(entry)
       });
-      state.messages.unshift(entry);
+      if (state.adminPin) {
+        state.messages.unshift(entry);
+      }
       persistLocal();
       return entry;
     },
 
     async upsertProduct(productData) {
-      const idx = state.products.findIndex((p) => p.id === productData.id);
+      const res = await cloudRequest('/admin/product', {
+        method: 'PUT',
+        body: JSON.stringify(productData)
+      });
+      const saved = (res && res.product) ? res.product : productData;
+      const idx = state.products.findIndex((p) => p.id === saved.id);
       if (idx >= 0) {
-        state.products[idx] = productData;
+        state.products[idx] = saved;
       } else {
-        state.products.unshift(productData);
+        state.products.unshift(saved);
       }
       persistLocal();
-      await syncCatalogToServer();
     },
 
     async deleteProduct(productId) {
+      await cloudRequest(`/admin/product/${encodeURIComponent(productId)}`, {
+        method: 'DELETE'
+      });
       state.products = state.products.filter((p) => p.id !== productId);
       state.cart = state.cart.filter((c) => c.productId !== productId);
       persistLocal();
-      await syncCatalogToServer();
     },
 
     async updateBrandSettings(updates) {
@@ -446,15 +436,33 @@
         ...state.brand,
         ...updates
       };
+      const res = await cloudRequest('/admin/brand', {
+        method: 'PUT',
+        body: JSON.stringify(state.brand)
+      });
+      if (res && res.brand) {
+        state.brand = { ...state.brand, ...res.brand };
+      }
       persistLocal();
-      await syncCatalogToServer();
     },
 
     async resetCatalogToDefaults() {
-      state.brand = structuredClone(window.ALSHBAH_DEFAULTS.brand);
-      state.products = structuredClone(window.ALSHBAH_DEFAULTS.products);
+      const defaults = structuredClone(window.ALSHBAH_DEFAULTS);
+      state.brand = defaults.brand;
+      state.products = defaults.products;
       persistLocal();
-      await apiRequest('/api/admin/reset', { method: 'POST' });
+      if (state.adminPin) {
+        await cloudRequest('/admin/brand', {
+          method: 'PUT',
+          body: JSON.stringify(state.brand)
+        });
+        for (const p of state.products) {
+          await cloudRequest('/admin/product', {
+            method: 'PUT',
+            body: JSON.stringify(p)
+          });
+        }
+      }
     },
 
     exportCatalogConfigText() {
