@@ -149,7 +149,9 @@
         return;
       }
 
-      const pendingCount = state.orders.filter((o) => o.status === 'pending').length;
+      const activeOrders = state.orders.filter((o) => !o.isDeleted);
+      const deletedOrders = state.orders.filter((o) => o.isDeleted);
+      const pendingCount = activeOrders.filter((o) => o.status === 'pending').length;
       root.innerHTML = `
         <header class="app-bar">
           <div class="app-bar-brand">
@@ -163,9 +165,10 @@
         </header>
         <div class="wrap" id="tab-body"></div>
         <nav class="bottom-nav">
-          <button class="nav-tab ${state.tab === 'orders' ? 'active' : ''}" data-tab="orders">الطلبات (${pendingCount || state.orders.length})</button>
+          <button class="nav-tab ${state.tab === 'orders' ? 'active' : ''}" data-tab="orders">الطلبات (${pendingCount || activeOrders.length})</button>
           <button class="nav-tab ${state.tab === 'products' ? 'active' : ''}" data-tab="products">المنتجات (${state.products.length})</button>
           <button class="nav-tab ${state.tab === 'settings' ? 'active' : ''}" data-tab="settings">الشحن والمحافظ</button>
+          <button class="nav-tab ${state.tab === 'trash' ? 'active' : ''}" data-tab="trash">الحذف (${deletedOrders.length})</button>
         </nav>
       `;
 
@@ -185,8 +188,8 @@
       const body = document.getElementById('tab-body');
 
       if (state.tab === 'orders') {
-        body.innerHTML = state.orders.length
-          ? state.orders.map((o) => {
+        body.innerHTML = activeOrders.length
+          ? activeOrders.map((o) => {
               const cls = o.status === 'approved' ? 'b-approved' : o.status === 'rejected' ? 'b-rejected' : 'b-pending';
               const lbl = o.status === 'approved' ? 'تمت الموافقة' : o.status === 'rejected' ? 'مرفوض' : 'في انتظار الموافقة';
               const c = o.customer || {};
@@ -209,11 +212,26 @@
                   <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">
                     <button class="btn" data-ord="approved" data-id="${esc(o.id)}">✓ موافقة وإبلاغ العميل</button>
                     <button class="btn btn-outline" data-ord="rejected" data-id="${esc(o.id)}">✕ رفض</button>
+                    <button class="btn btn-outline" style="color:#dc2626;" data-softdel="${esc(o.id)}">حذف</button>
                   </div>
                 </div>
               `;
             }).join('')
           : `<div class="card" style="text-align:center; padding:36px 16px; color:#64748b;">لا توجد طلبات حتى الآن. أي طلب من الموقع سيظهر هنا فوراً.</div>`;
+
+        body.querySelectorAll('[data-softdel]').forEach((btn) => {
+          btn.onclick = async () => {
+            const id = btn.dataset.softdel;
+            const res = await api('/admin/orders/' + encodeURIComponent(id), {
+              method: 'PATCH',
+              body: JSON.stringify({ action: 'soft_delete' })
+            });
+            const idx = state.orders.findIndex((x) => x.id === id);
+            if (idx >= 0 && res.order) state.orders[idx] = res.order;
+            toast('تم نقل الطلب إلى الحذف');
+            render();
+          };
+        });
 
         body.querySelectorAll('[data-ord]').forEach((btn) => {
           btn.onclick = async () => {
@@ -435,6 +453,54 @@
             render();
           };
         });
+      } else if (state.tab === 'trash') {
+        body.innerHTML = deletedOrders.length
+          ? deletedOrders.map((o) => {
+              const c = o.customer || {};
+              const lbl = o.status === 'approved' ? 'كان مقبول' : o.status === 'rejected' ? 'كان مرفوض' : 'كان معلق';
+              return `
+                <div class="card">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <strong>${esc(o.id)}</strong>
+                    <span class="badge">${lbl}</span>
+                  </div>
+                  <div style="font-size:0.86rem; line-height:1.6;">
+                    <div><strong>العميل:</strong> ${esc(c.name)} · <span dir="ltr">${esc(c.whatsapp)}</span></div>
+                    ${(o.items || []).map((i) => `<div>• ${esc(i.nameAr || i.name)} (${esc(i.size)}) × ${i.quantity}</div>`).join('')}
+                    <div><strong>الإجمالي: ${money(o.total)}</strong></div>
+                  </div>
+                  <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">
+                    <button class="btn" data-rst="restore_approve" data-id="${esc(o.id)}">استرجاع وقبول</button>
+                    <button class="btn btn-outline" data-rst="restore_reject" data-id="${esc(o.id)}">استرجاع ورفض</button>
+                    <button class="btn btn-outline" style="color:#dc2626;" data-permdel="${esc(o.id)}">حذف نهائي</button>
+                  </div>
+                </div>
+              `;
+            }).join('')
+          : `<div class="card" style="text-align:center; padding:36px 16px; color:#64748b;">سلة الحذف فارغة.</div>`;
+
+        body.querySelectorAll('[data-rst]').forEach((btn) => {
+          btn.onclick = async () => {
+            const id = btn.dataset.id;
+            const res = await api('/admin/orders/' + encodeURIComponent(id), {
+              method: 'PATCH',
+              body: JSON.stringify({ action: btn.dataset.rst })
+            });
+            const idx = state.orders.findIndex((x) => x.id === id);
+            if (idx >= 0 && res.order) state.orders[idx] = res.order;
+            toast(btn.dataset.rst === 'restore_approve' ? 'تم الاسترجاع والموافقة' : 'تم الاسترجاع والرفض');
+            render();
+          };
+        });
+        body.querySelectorAll('[data-permdel]').forEach((btn) => {
+          btn.onclick = async () => {
+            const id = btn.dataset.permdel;
+            await api('/admin/orders/' + encodeURIComponent(id), { method: 'DELETE' });
+            state.orders = state.orders.filter((x) => x.id !== id);
+            toast('تم الحذف نهائياً');
+            render();
+          };
+        });
       } else {
         const b = state.brand || {};
         const now = new Date();
@@ -447,7 +513,7 @@
         const last7 = [0, 0, 0, 0, 0, 0, 0];
         const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 
-        (state.orders || []).forEach((o) => {
+        (state.orders || []).filter((o) => !o.isDeleted).forEach((o) => {
           const dt = o.createdAt ? new Date(o.createdAt) : null;
           const isToday = dt && dt.getFullYear() === now.getFullYear() && dt.getMonth() === now.getMonth() && dt.getDate() === now.getDate();
           const isYest = dt && dt.getFullYear() === yest.getFullYear() && dt.getMonth() === yest.getMonth() && dt.getDate() === yest.getDate();
@@ -471,7 +537,55 @@
             if (isLast) { lastApp++; lastSales += prodOnly; }
           } else if (o.status === 'rejected') {
             totRej++;
-          } else {
+          } else if (state.tab === 'trash') {
+        body.innerHTML = deletedOrders.length
+          ? deletedOrders.map((o) => {
+              const c = o.customer || {};
+              const lbl = o.status === 'approved' ? 'كان مقبول' : o.status === 'rejected' ? 'كان مرفوض' : 'كان معلق';
+              return `
+                <div class="card">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <strong>${esc(o.id)}</strong>
+                    <span class="badge">${lbl}</span>
+                  </div>
+                  <div style="font-size:0.86rem; line-height:1.6;">
+                    <div><strong>العميل:</strong> ${esc(c.name)} · <span dir="ltr">${esc(c.whatsapp)}</span></div>
+                    ${(o.items || []).map((i) => `<div>• ${esc(i.nameAr || i.name)} (${esc(i.size)}) × ${i.quantity}</div>`).join('')}
+                    <div><strong>الإجمالي: ${money(o.total)}</strong></div>
+                  </div>
+                  <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">
+                    <button class="btn" data-rst="restore_approve" data-id="${esc(o.id)}">استرجاع وقبول</button>
+                    <button class="btn btn-outline" data-rst="restore_reject" data-id="${esc(o.id)}">استرجاع ورفض</button>
+                    <button class="btn btn-outline" style="color:#dc2626;" data-permdel="${esc(o.id)}">حذف نهائي</button>
+                  </div>
+                </div>
+              `;
+            }).join('')
+          : `<div class="card" style="text-align:center; padding:36px 16px; color:#64748b;">سلة الحذف فارغة.</div>`;
+
+        body.querySelectorAll('[data-rst]').forEach((btn) => {
+          btn.onclick = async () => {
+            const id = btn.dataset.id;
+            const res = await api('/admin/orders/' + encodeURIComponent(id), {
+              method: 'PATCH',
+              body: JSON.stringify({ action: btn.dataset.rst })
+            });
+            const idx = state.orders.findIndex((x) => x.id === id);
+            if (idx >= 0 && res.order) state.orders[idx] = res.order;
+            toast(btn.dataset.rst === 'restore_approve' ? 'تم الاسترجاع والموافقة' : 'تم الاسترجاع والرفض');
+            render();
+          };
+        });
+        body.querySelectorAll('[data-permdel]').forEach((btn) => {
+          btn.onclick = async () => {
+            const id = btn.dataset.permdel;
+            await api('/admin/orders/' + encodeURIComponent(id), { method: 'DELETE' });
+            state.orders = state.orders.filter((x) => x.id !== id);
+            toast('تم الحذف نهائياً');
+            render();
+          };
+        });
+      } else {
             totPend++;
           }
         });
