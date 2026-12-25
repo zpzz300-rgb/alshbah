@@ -296,8 +296,24 @@
       } else if (state.tab === 'products') {
         const editing = state.editingId ? state.products.find((p) => p.id === state.editingId) : null;
         body.innerHTML = `
+          <div class="card" style="background:#f8fafc;">
+            <div style="font-weight:800; font-size:0.95rem; margin-bottom:6px;">✨ إضافة ذكية بالصور + موديل (ولد / بنت)</div>
+            <div style="font-size:0.78rem; color:#64748b; margin-bottom:10px;">ارفع صورة أو عدة صور للملابس، وسيتم تحليل الاسم والسعر وتوليد صور موديل لابسها ونشرها على الموقع فوراً.</div>
+            <div class="row" style="margin-bottom:8px;">
+              <select id="ai-gender" style="flex:1; padding:9px; border:1px solid #cbd5e1; border-radius:8px; font-family:inherit;">
+                <option value="both">موديل ولد + بنت</option>
+                <option value="male">موديل ولد فقط</option>
+                <option value="female">موديل بنت فقط</option>
+              </select>
+              <label class="btn btn-blue" style="cursor:pointer; margin:0;">
+                اختيار صور متعددة
+                <input id="ai-bulk-files" type="file" accept="image/*" multiple hidden />
+              </label>
+            </div>
+            <div id="ai-bulk-status" style="font-size:0.8rem; color:#0a5cff; font-weight:700;"></div>
+          </div>
           <div style="margin-bottom:12px;">
-            <button class="btn btn-blue btn-full" id="toggle-add-btn">${state.showForm ? 'إغلاق الفورم' : '+ إضافة صنف جديد'}</button>
+            <button class="btn btn-outline btn-full" id="toggle-add-btn">${state.showForm ? 'إغلاق الفورم' : '+ إضافة صنف يدوياً'}</button>
           </div>
           ${
             state.showForm
@@ -362,6 +378,61 @@
         document.getElementById('toggle-add-btn').onclick = () => {
           state.editingId = null;
           state.showForm = !state.showForm;
+          render();
+        };
+
+        document.getElementById('ai-bulk-files').onchange = async (e) => {
+          const files = Array.from(e.target.files || []);
+          if (!files.length) return;
+          const gender = document.getElementById('ai-gender').value;
+          const statusEl = document.getElementById('ai-bulk-status');
+          let done = 0;
+          let aiWarning = false;
+
+          for (const f of files) {
+            statusEl.textContent = `جاري تحليل وتجهيز صورة ${done + 1} من ${files.length}...`;
+            const dataUrl = await new Promise((resolve) => {
+              const r = new FileReader();
+              r.onload = () => {
+                const im = new Image();
+                im.onload = () => {
+                  const sc = Math.min(1, 650 / Math.max(im.width, im.height));
+                  const c = document.createElement('canvas');
+                  c.width = Math.round(im.width * sc);
+                  c.height = Math.round(im.height * sc);
+                  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+                  resolve(c.toDataURL('image/jpeg', 0.76));
+                };
+                im.src = r.result;
+              };
+              r.readAsDataURL(f);
+            });
+
+            const aiRes = await api('/admin/ai-analyze', {
+              method: 'POST',
+              body: JSON.stringify({ imageBase64: dataUrl, filename: f.name, modelGender: gender })
+            });
+            if (!aiRes.aiConfigured) aiWarning = true;
+            const sug = aiRes.suggestion || {};
+            const imgs = [...(aiRes.modelImages || []), dataUrl];
+            const item = {
+              id: 'item-' + Date.now().toString().slice(-6) + '-' + done,
+              sku: 'ALS-' + Math.floor(1000 + Math.random() * 9000),
+              name: sug.name || 'ALSHBAH Streetwear Item',
+              nameAr: sug.nameAr || 'صنف ALSHBAH جديد',
+              category: sug.category || 'Hoodies',
+              price: Number(sug.price || 890),
+              compareAtPrice: null,
+              images: imgs,
+              sizes: { S: true, M: true, L: true, XL: true, XXL: true }
+            };
+            const putRes = await api('/admin/product', { method: 'PUT', body: JSON.stringify(item) });
+            if (putRes.product) state.products.unshift(putRes.product);
+            done++;
+          }
+          toast(aiWarning
+            ? `تم نشر ${done} أصناف (لتوليد صور الموديل بالذكاء الاصطناعي أضف GEMINI_API_KEY)`
+            : `تم تحليل ونشر ${done} أصناف بصور الموديل على الموقع!`);
           render();
         };
 
