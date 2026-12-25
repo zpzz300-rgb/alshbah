@@ -714,17 +714,30 @@
           </div>
           <div class="card">
             <form id="brand-form">
-              <div class="field"><label>سعر الشحن العادي (0 = مجاني)</label><input id="bf-ship" type="number" value="${Number(b.standardShippingFee ?? 75)}" /></div>
+              <div class="field" style="display:flex; align-items:center; justify-content:space-between; background:#f8fafc; padding:10px 12px; border-radius:8px; border:1px solid #e2e8f0;">
+                <label for="bf-ship-on" style="margin:0; font-weight:700; color:#0b1220;">تفعيل رسوم الشحن (أغلقه لإلغاء الشحن)</label>
+                <input id="bf-ship-on" type="checkbox" ${Number(b.standardShippingFee ?? 75) > 0 ? 'checked' : ''} style="width:20px; height:20px;" />
+              </div>
+              <div class="field" id="bf-ship-wrap" style="${Number(b.standardShippingFee ?? 75) > 0 ? '' : 'display:none;'}"><label>سعر الشحن العادي (LE)</label><input id="bf-ship" type="number" value="${Number(b.standardShippingFee ?? 75) > 0 ? Number(b.standardShippingFee) : 75}" /></div>
               <div class="field"><label>رقم واتساب الإدارة</label><input id="bf-wa" dir="ltr" value="${esc(b.ownerWhatsapp)}" /></div>
               <div class="field"><label>رقم فودافون كاش</label><input id="bf-vf" dir="ltr" value="${esc(b.vodafoneCashNumber)}" /></div>
               <div class="field"><label>رقم أورنج كاش</label><input id="bf-or" dir="ltr" value="${esc(b.orangeCashNumber)}" /></div>
               <div class="field"><label>رقم اتصالات كاش</label><input id="bf-et" dir="ltr" value="${esc(b.etisalatCashNumber)}" /></div>
               <div class="field"><label>أكواد الخصم (مثال: ALSHBAH10:10)</label><input id="bf-pr" dir="ltr" value="${esc(Object.entries(b.promoCodes || {}).map(([k,v]) => `${k}:${Math.round(v*100)}`).join(', '))}" /></div>
+              <div class="field"><label>رابط إنستغرام (Instagram URL)</label><input id="bf-ig-url" dir="ltr" value="${esc(b.instagramUrl)}" /></div>
+              <div class="field"><label>حساب إنستغرام (@handle)</label><input id="bf-ig-hdl" dir="ltr" value="${esc(b.instagramHandle)}" /></div>
+              <div class="field"><label>رابط تيك توك (TikTok URL)</label><input id="bf-tt-url" dir="ltr" value="${esc(b.tiktokUrl)}" /></div>
+              <div class="field"><label>حساب تيك توك (@handle)</label><input id="bf-tt-hdl" dir="ltr" value="${esc(b.tiktokHandle)}" /></div>
               <button type="submit" class="btn btn-blue btn-full">حفظ ونشر على الموقع فوراً</button>
             </form>
           </div>
           <a href="${SITE_URL}" target="_blank" class="btn btn-outline btn-full">فتح الموقع المباشر</a>
         `;
+        const shipOn = document.getElementById('bf-ship-on');
+        const shipWrap = document.getElementById('bf-ship-wrap');
+        shipOn.onchange = () => {
+          shipWrap.style.display = shipOn.checked ? '' : 'none';
+        };
         document.getElementById('brand-form').onsubmit = async (e) => {
           e.preventDefault();
           const promos = {};
@@ -734,11 +747,15 @@
           });
           const updated = {
             ...state.brand,
-            standardShippingFee: Number(document.getElementById('bf-ship').value) || 0,
+            standardShippingFee: shipOn.checked ? (Number(document.getElementById('bf-ship').value) || 0) : 0,
             ownerWhatsapp: document.getElementById('bf-wa').value.trim(),
             vodafoneCashNumber: document.getElementById('bf-vf').value.trim(),
             orangeCashNumber: document.getElementById('bf-or').value.trim(),
             etisalatCashNumber: document.getElementById('bf-et').value.trim(),
+            instagramUrl: document.getElementById('bf-ig-url').value.trim(),
+            instagramHandle: document.getElementById('bf-ig-hdl').value.trim(),
+            tiktokUrl: document.getElementById('bf-tt-url').value.trim(),
+            tiktokHandle: document.getElementById('bf-tt-hdl').value.trim(),
             promoCodes: promos
           };
           const res = await api('/admin/brand', { method: 'PUT', body: JSON.stringify(updated) });
