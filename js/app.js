@@ -190,47 +190,65 @@
     }
   }
 
+  function formatInvoiceDate(iso) {
+    const d = iso ? new Date(iso) : new Date();
+    if (Number.isNaN(d.getTime())) return '____ / ____ / ______';
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    return `${dd} / ${mm} / ${yyyy}`;
+  }
+
   function buildInvoiceText(order, forAdmin = false) {
     const isAr = lang() === 'ar';
+    const itemsList = (order.items || []).map((i) => {
+      const itemName = isAr ? (i.nameAr || i.name) : i.name;
+      return `${itemName} (${sizeDisplay(i.size)})${order.items.length > 1 ? ` × ${i.quantity}` : ''}`;
+    }).join(' + ');
+    const totalQty = (order.items || []).reduce((sum, i) => sum + Number(i.quantity || 1), 0);
+    const itemsPrice = Number(order.subtotal || 0) - Number(order.discount || 0);
+    const shippingPrice = Number(order.shippingCost || 0);
+    const totalPrice = Number(order.total || itemsPrice + shippingPrice);
+
     const lines = [
-      isAr ? `فاتورة طلب ALSHBAH` : `ALSHBAH Order Invoice`,
-      `${isAr ? 'رقم الطلب' : 'Order #'}: ${order.id}`,
-      `${isAr ? 'الحالة' : 'Status'}: ${statusLabel(order.status)}`,
-      `------------------------`,
-      `${isAr ? 'العميل' : 'Customer'}: ${order.customer.name}`,
-      `${isAr ? 'واتساب' : 'WhatsApp'}: ${order.customer.whatsapp}`,
-      `${isAr ? 'العنوان' : 'Address'}: ${order.customer.address}, ${order.customer.city}, ${order.customer.country}`,
-      `------------------------`,
-      isAr ? 'الأصناف:' : 'Items:'
+      'ALSHBAH STORE',
+      '',
+      'OFFICIAL INVOICE',
+      '',
+      '━━━━━━━━━━━━━━━━━━━━',
+      '',
+      `رقم الفاتورة: ${order.id}`,
+      '',
+      `التاريخ: ${formatInvoiceDate(order.createdAt)}`,
+      '',
+      `اسم العميل: ${order.customer.name}`,
+      '',
+      `رقم الهاتف: ${order.customer.whatsapp}`,
+      '',
+      `المنتج / الجهاز: ${itemsList}`,
+      '',
+      `الكمية: ${totalQty}`,
+      '',
+      `سعر المنتج: ${itemsPrice} جنيه`,
+      '',
+      `الشحن: ${shippingPrice} جنيه`,
+      '',
+      '━━━━━━━━━━━━━━━━━━━━',
+      '',
+      `الإجمالي: ${totalPrice} جنيه`,
+      '',
+      '━━━━━━━━━━━━━━━━━━━━',
+      `الحالة: ${statusLabel(order.status)}`,
+      `العنوان: ${order.customer.address}, ${order.customer.city}, ${order.customer.country}`,
+      `طريقة الدفع: ${paymentMethodLabel(order.paymentMethod)}`
     ];
 
-    order.items.forEach((i) => {
-      const itemName = isAr ? (i.nameAr || i.name) : i.name;
-      lines.push(`- ${itemName} (${sizeDisplay(i.size)}) × ${i.quantity} = ${Store.formatMoney(i.lineTotal)}`);
-    });
-
-    lines.push(`------------------------`);
-    if (order.discount > 0) {
-      lines.push(`${isAr ? 'الخصم' : 'Discount'}: -${Store.formatMoney(order.discount)}`);
-    }
-    lines.push(`${isAr ? 'الشحن' : 'Shipping'}: ${order.shippingCost === 0 ? t().free : Store.formatMoney(order.shippingCost)}`);
-    lines.push(`${isAr ? 'الإجمالي' : 'Total'}: ${Store.formatMoney(order.total)}`);
-    lines.push(`${isAr ? 'طريقة الدفع' : 'Payment'}: ${paymentMethodLabel(order.paymentMethod)}`);
-
     if (order.paymentDetails && order.paymentDetails.senderPhone) {
-      lines.push(`${isAr ? 'الرقم المحوّل منه' : 'Sender #'}: ${order.paymentDetails.senderPhone}`);
-      lines.push(`${isAr ? 'المبلغ المحوّل' : 'Transferred'}: ${Store.formatMoney(order.paymentDetails.paidAmount)}`);
+      lines.push(`الرقم المحوّل منه: ${order.paymentDetails.senderPhone}`);
+      lines.push(`المبلغ المحوّل: ${order.paymentDetails.paidAmount} جنيه`);
     }
     if (forAdmin && order.customer.notes) {
-      lines.push(`${isAr ? 'ملاحظات' : 'Notes'}: ${order.customer.notes}`);
-    }
-    if (forAdmin && window.location.protocol !== 'file:') {
-      const tok = encodeOrderToken(order);
-      if (tok) {
-        const base = window.location.origin + window.location.pathname;
-        lines.push(`------------------------`);
-        lines.push(`${isAr ? 'رابط مراجعة وقبول الطلب' : 'Review & Approve'}: ${base}#/manage?import=${encodeURIComponent(tok)}`);
-      }
+      lines.push(`ملاحظات: ${order.customer.notes}`);
     }
     return lines.join('\n');
   }
@@ -998,54 +1016,36 @@
 
       const adminWaLink = waUrl(brand.ownerWhatsapp, buildInvoiceText(order, true));
       const clientWaLink = waUrl(order.customer.whatsapp, buildInvoiceText(order, false));
+      const itemsText = (order.items || []).map((i) => `${lang() === 'ar' ? (i.nameAr || i.name) : i.name} (${sizeDisplay(i.size)})${order.items.length > 1 ? ` × ${i.quantity}` : ''}`).join(' + ');
+      const totalQty = (order.items || []).reduce((sum, i) => sum + Number(i.quantity || 1), 0);
+      const itemsPrice = Number(order.subtotal || 0) - Number(order.discount || 0);
+      const shippingPrice = Number(order.shippingCost || 0);
+      const totalPrice = Number(order.total || itemsPrice + shippingPrice);
 
       els.main.innerHTML = `
         <div class="container">
           <div class="order-confirm-box">
-            <span class="pixel-label">${esc(tr.invoiceTitle)}</span>
-            <h2>${esc(order.id)}</h2>
-            <div style="margin:10px 0 16px;">
+            <div style="font-weight:800; font-size:1.15rem; letter-spacing:0.12em;">ALSHBAH STORE</div>
+            <div style="font-size:0.78rem; letter-spacing:0.22em; color:var(--ink-muted); margin-top:4px;">OFFICIAL INVOICE</div>
+            <div style="margin:10px 0 14px;">
               <span class="status-badge ${statusCls}">${esc(statusLabel(order.status))}</span>
             </div>
-            <p style="color:var(--ink-muted); margin-bottom: 20px;">
+            <p style="color:var(--ink-muted); margin-bottom: 16px; font-size:0.86rem;">
               ${esc(tr.orderPendingNotice)}
             </p>
 
-            <div style="text-align:start; border-top:1px solid var(--border); border-bottom:1px solid var(--border); padding:16px 0; margin-bottom:20px;">
-              <div style="font-size:0.84rem; margin-bottom:10px;">
-                <div><strong>${esc(tr.fullName)}:</strong> ${esc(order.customer.name)}</div>
-                <div><strong>${esc(tr.whatsappLabel)}:</strong> <span dir="ltr">${esc(order.customer.whatsapp)}</span></div>
-                <div><strong>${esc(tr.address)}:</strong> ${esc(order.customer.address)}, ${esc(order.customer.city)}</div>
-                <div><strong>${esc(tr.step3Title)}:</strong> ${esc(paymentMethodLabel(order.paymentMethod))}</div>
-                ${
-                  order.paymentDetails && order.paymentDetails.senderPhone
-                    ? `<div><strong>${esc(tr.senderNumberLabel)}:</strong> <span dir="ltr">${esc(order.paymentDetails.senderPhone)}</span> (${Store.formatMoney(order.paymentDetails.paidAmount)})</div>`
-                    : ''
-                }
-              </div>
-              <hr class="pdp-divider" style="margin:10px 0;" />
-              ${order.items
-                .map(
-                  (i) => `
-                  <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:0.86rem;">
-                    <span>${esc(lang() === 'ar' ? (i.nameAr || i.name) : i.name)} (${esc(sizeDisplay(i.size))}) × ${i.quantity}</span>
-                    <span class="mono-val">${Store.formatMoney(i.lineTotal)}</span>
-                  </div>
-                `
-                )
-                .join('')}
-              ${
-                order.discount > 0
-                  ? `<div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:0.84rem;"><span>${esc(tr.discount)}</span><span class="mono-val">-${Store.formatMoney(order.discount)}</span></div>`
-                  : ''
-              }
-              <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:0.84rem;">
-                <span>${esc(tr.shipping)}</span>
-                <span class="mono-val">${order.shippingCost === 0 ? esc(tr.free) : Store.formatMoney(order.shippingCost)}</span>
-              </div>
-              <div style="display:flex; justify-content:space-between; margin-top:10px; padding-top:10px; border-top:1px solid var(--border-light); font-weight:700;">
-                <span>${esc(tr.total)}</span>
-                <span class="mono-val">${Store.formatMoney(order.total)}</span>
+            <div style="text-align:start; border-top:2px solid var(--ink); border-bottom:2px solid var(--ink); padding:16px 0; margin-bottom:20px; font-size:0.9rem; line-height:2;">
+              <div style="display:flex; justify-content:space-between; gap:12px;"><strong>رقم الفاتورة:</strong> <span class="mono-val">${esc(order.id)}</span></div>
+              <div style="display:flex; justify-content:space-between; gap:12px;"><strong>التاريخ:</strong> <span class="mono-val" dir="ltr">${esc(formatInvoiceDate(order.createdAt))}</span></div>
+              <div style="display:flex; justify-content:space-between; gap:12px;"><strong>اسم العميل:</strong> <span>${esc(order.customer.name)}</span></div>
+              <div style="display:flex; justify-content:space-between; gap:12px;"><strong>رقم الهاتف:</strong> <span class="mono-val" dir="ltr">${esc(order.customer.whatsapp)}</span></div>
+              <div style="display:flex; justify-content:space-between; gap:12px;"><strong>المنتج / الجهاز:</strong> <span>${esc(itemsText)}</span></div>
+              <div style="display:flex; justify-content:space-between; gap:12px;"><strong>الكمية:</strong> <span class="mono-val">${totalQty}</span></div>
+              <div style="display:flex; justify-content:space-between; gap:12px;"><strong>سعر المنتج:</strong> <span class="mono-val">${itemsPrice} جنيه</span></div>
+              <div style="display:flex; justify-content:space-between; gap:12px;"><strong>الشحن:</strong> <span class="mono-val">${shippingPrice} جنيه</span></div>
+              <div style="display:flex; justify-content:space-between; gap:12px; margin-top:10px; padding-top:10px; border-top:2px solid var(--ink); font-weight:800; font-size:1rem;">
+                <strong>الإجمالي:</strong>
+                <span class="mono-val">${totalPrice} جنيه</span>
               </div>
             </div>
 

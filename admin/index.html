@@ -229,9 +229,47 @@
             toast(st === 'approved' ? 'تمت الموافقة' : 'تم الرفض');
             if (ord && ord.customer && ord.customer.whatsapp) {
               const wa = normWa(ord.customer.whatsapp);
-              const msg = st === 'approved'
-                ? `أهلاً ${ord.customer.name}، تمت الموافقة على طلبك رقم ${ord.id} من ALSHBAH بقيمة ${money(ord.total)} وجاري تجهيزه للشحن!`
-                : `أهلاً ${ord.customer.name}، نعتذر لك، تم رفض طلبك رقم ${ord.id} من ALSHBAH.`;
+              const dt = ord.createdAt ? new Date(ord.createdAt) : new Date();
+              const dateStr = `${String(dt.getDate()).padStart(2, '0')} / ${String(dt.getMonth() + 1).padStart(2, '0')} / ${dt.getFullYear()}`;
+              const itemsText = (ord.items || []).map((i) => `${i.nameAr || i.name} (${i.size})${(ord.items || []).length > 1 ? ` × ${i.quantity}` : ''}`).join(' + ');
+              const qtySum = (ord.items || []).reduce((s, i) => s + Number(i.quantity || 1), 0);
+              const prodPrice = Number(ord.subtotal || 0) - Number(ord.discount || 0);
+              const shipPrice = Number(ord.shippingCost || 0);
+              const totalPrice = Number(ord.total || prodPrice + shipPrice);
+              const head = st === 'approved'
+                ? `تمت الموافقة على طلبك من ALSHBAH STORE ✅`
+                : `نعتذر لك، تم رفض طلبك من ALSHBAH STORE ❌`;
+              const msg = [
+                head,
+                '',
+                'ALSHBAH STORE',
+                '',
+                'OFFICIAL INVOICE',
+                '',
+                '━━━━━━━━━━━━━━━━━━━━',
+                '',
+                `رقم الفاتورة: ${ord.id}`,
+                '',
+                `التاريخ: ${dateStr}`,
+                '',
+                `اسم العميل: ${ord.customer.name}`,
+                '',
+                `رقم الهاتف: ${ord.customer.whatsapp}`,
+                '',
+                `المنتج / الجهاز: ${itemsText}`,
+                '',
+                `الكمية: ${qtySum}`,
+                '',
+                `سعر المنتج: ${prodPrice} جنيه`,
+                '',
+                `الشحن: ${shipPrice} جنيه`,
+                '',
+                '━━━━━━━━━━━━━━━━━━━━',
+                '',
+                `الإجمالي: ${totalPrice} جنيه`,
+                '',
+                '━━━━━━━━━━━━━━━━━━━━'
+              ].join('\n');
               window.location.href = `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`;
             }
             render();
